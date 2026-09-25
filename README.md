@@ -27,11 +27,14 @@ npx skills add serenedb/agent-skills
 |---|---|
 | `serenedb-docs` | Finding, reading and checking the SereneDB docs: which docs backend to use, how to look up a name, an error or a question, and how to verify SQL before handing it over |
 | `serenedb-search` | Inverted indexes, full-text queries, BM25, text analysis, facets, highlighting, vector, hybrid and geo search, and porting from Elasticsearch or PostgreSQL full-text search |
-| `serenedb-data` | Files, object stores and secrets, Iceberg, PostgreSQL and ClickHouse sources, bulk loading, OpenTelemetry ingest and indexing data in place |
+| `serenedb-data` | Files, object stores and secrets, Iceberg, PostgreSQL and ClickHouse sources, bulk loading and indexing data in place |
 | `serenedb-setup` | Installing, running, connecting, configuring and securing a server, and enabling the MCP endpoint |
 | `serenedb-sql` | Porting PostgreSQL SQL, the differences that fail quietly, transactions and settings, introspection and slow queries |
 | `serenedb-query` | Running SQL on a server with the right defaults: checked first, read-only unless you ask, bounded output |
 | `serenedb-files` | Inspecting, profiling and converting data files locally with `serened shell`, before loading them |
+| `serenedb-apps` | Application code: drivers, ORMs, parameters for decimals and vectors, bulk loads from code, search and RAG with langchain-serenedb |
+| `serenedb-observability` | SereneDB as an OpenTelemetry backend: OTLP ingest, the otel tables, log, trace and metric queries, Grafana, retention |
+| `serenedb-ops` | Backups, restores, upgrades, monitoring, logs, limits and index maintenance on a running server |
 
 ## How the skills use the docs
 
@@ -57,15 +60,35 @@ matches the version you run:
 ## Development
 
 ```bash
-python3 tools/lint.py                               # front matter, sizes, references, manifests
+python3 tools/lint.py                                    # front matter, sizes, references, manifests
 python3 tools/check_docs.py --serened /path/to/serened   # every cited page, errata row, object and lookup
+python3 tools/check_probes.py --port 7890 \
+  --http http://127.0.0.1:8080 --otel http://127.0.0.1:4318 \
+  --es http://127.0.0.1:9200 --serened /path/to/serened  # every server behaviour the skills state
 claude plugin validate .
-claude plugin eval . --runs 1                       # behavioral evals; these call a model
+claude plugin eval . --runs 2 --judge-model sonnet       # behavioral evals; these call a model
 ```
+
+The default Haiku judge fails correct answers on the search cases, so grade
+with Sonnet. Each case also has a `trigger` grader that reports whether the
+expected skill fired, and `negative-plain-postgres` checks that no SereneDB
+skill fires on a plain PostgreSQL question.
 
 `tools/check_docs.py` checks the skills against the docs of a real `serened`
 build. A docs rename or a fixed page fails the check, so the skills never cite
-a page that moved or an error that is gone. See AGENTS.md before changing a
+a page that moved or an error that is gone.
+
+`tools/check_probes.py` runs `tests/probes` against a running server: psql
+scripts in `*.sql`, and driver, HTTP and shell checks in `probes.py`. Start
+the server with a PostgreSQL endpoint and `?api=mcp`, `?api=otel` and
+`?api=es` endpoints, and install `psycopg[binary]`, `psycopg2-binary`,
+`asyncpg` and `sqlalchemy` for the driver checks. A probe fails when the
+server stops behaving the way a skill says, including when a bug a skill warns
+about gets fixed.
+
+CI runs the docs check and the probes against the release named by the
+`SERENED_RELEASE` repository variable, or by the `release` input of a manual
+run. Without one it runs only the lint. See AGENTS.md before changing a
 skill.
 
 ## License

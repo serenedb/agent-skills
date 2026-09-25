@@ -1,0 +1,471 @@
+import base64
+import gzip
+import importlib.util
+import json
+import os
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from decimal import Decimal
+
+DB = "probe_py"
+
+
+class Skip(Exception):
+    pass
+
+
+class Context:
+    def __init__(self, host, port, user, password, http, otel, es, serened):
+        self.host, self.port, self.user, self.password = host, port, user, password
+        self.http, self.otel, self.es, self.serened = http, otel, es, serened
+        self._ready = False
+
+    def dsn(self, database=DB):
+        dsn = f"host={self.host} port={self.port} user={self.user} dbname={database}"
+        return dsn + (f" password={self.password}" if self.password else "")
+
+    def url(self, driver, database=DB):
+        auth = self.user + (f":{self.password}" if self.password else "")
+        return f"postgresql+{driver}://{auth}@{self.host}:{self.port}/{database}"
+
+    def psycopg(self):
+        try:
+            import psycopg
+        except ImportError:
+            raise Skip("pip install 'psycopg[binary]'")
+        if not self._ready:
+            with psycopg.connect(self.dsn("postgres"), autocommit=True) as admin:
+                admin.execute(f"DROP DATABASE IF EXISTS {DB}")
+                admin.execute(f"CREATE DATABASE {DB}")
+            self._ready = True
+        return psycopg
+
+    def connect(self, **kwargs):
+        return self.psycopg().connect(self.dsn(), autocommit=True, **kwargs)
+
+    def authorization(self):
+        token = base64.b64encode(f"{self.user}:{self.password or ''}".encode()).decode()
+        return {"Authorization": f"Basic {token}"}
+
+
+def error_of(fn):
+    try:
+        fn()
+    except Exception as error:
+        return str(error)
+    return None
+
+
+def expect_error(fn, *fragments):
+    message = error_of(fn)
+    if message is None:
+        return "expected an error, got a result"
+    if not any(f in message for f in fragments):
+        return f"unexpected error: {message.splitlines()[0]}"
+    return None
+
+
+def expect_equal(actual, expected):
+    return None if actual == expected else f"expected {expected!r}, got {actual!r}"
+
+
+def send(method, url, body, headers):
+    request = urllib.request.Request(url, data=body, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.status, response.read(), dict(response.headers)
+    except urllib.error.HTTPError as error:
+        return error.code, error.read(), dict(error.headers)
+
+
+def post(url, body, headers):
+    status, payload, _ = send("POST", url, body, headers)
+    return status, payload
+
+
+def psycopg_decimal_parameter_fails(ctx):
+    with ctx.connect() as conn:
+        return expect_error(lambda: conn.execute("SELECT %s::DECIMAL(10,2)", (Decimal("3.50"),)),
+                            "ActiveTransaction called without active transaction",
+                            "cache lookup failed for type 1700")
+
+
+def psycopg_decimal_text_dumper_works(ctx):
+    from psycopg.adapt import Dumper
+
+    class DecimalAsText(Dumper):
+        def dump(self, obj):
+            return str(obj).encode()
+
+    with ctx.connect() as conn:
+        conn.adapters.register_dumper(Decimal, DecimalAsText)
+        return expect_equal(conn.execute("SELECT %s::DECIMAL(10,2) + 1", (Decimal("3.50"),)).fetchone()[0],
+                            Decimal("4.50"))
+
+
+def psycopg_untyped_null_before_binary(ctx):
+    with ctx.connect() as conn:
+        problem = expect_error(lambda: conn.execute("SELECT %s, %b::INTEGER", (None, 1)),
+                               "Could not convert string")
+        if problem:
+            return problem
+        return expect_equal(conn.execute("SELECT %s::TEXT, %b::INTEGER", (None, 1)).fetchone(), (None, 1))
+
+
+def psycopg_float_list_is_double(ctx):
+    with ctx.connect() as conn:
+        problem = expect_error(lambda: conn.execute("SELECT [1, 0, 0]::FLOAT[3] <-> %s", ([1.0, 0.0, 0.0],)),
+                               "DOUBLE[]")
+        if problem:
+            return problem
+        return expect_equal(conn.execute("SELECT [1, 0, 0]::FLOAT[3] <-> %s::FLOAT[3]", ([1.0, 0.0, 0.0],)).fetchone()[0],
+                            0.0)
+
+
+def psycopg_nested_transaction_fails(ctx):
+    conn = ctx.connect()
+    try:
+        def nested():
+            with conn.transaction():
+                with conn.transaction():
+                    conn.execute("SELECT 1")
+        return expect_error(nested, "SAVEPOINT", "savepoint", "nesting")
+    finally:
+        conn.close()
+
+
+def psycopg_named_cursor_fails(ctx):
+    psycopg = ctx.psycopg()
+    with psycopg.connect(ctx.dsn()) as conn:
+        def named():
+            with conn.cursor(name="probe") as cur:
+                cur.execute("SELECT 1")
+                cur.fetchall()
+        return expect_error(named, "syntax error")
+
+
+def psycopg_stream_and_copy_work(ctx):
+    with ctx.connect() as conn:
+        conn.execute("DROP TABLE IF EXISTS probe_copy")
+        conn.execute("CREATE TABLE probe_copy (id INT, body TEXT, tags TEXT[])")
+        with conn.cursor() as cur:
+            with cur.copy("COPY probe_copy FROM STDIN") as copy:
+                copy.write_row((1, "a", ["x", "y"]))
+                copy.write_row((2, None, []))
+        streamed = [row[0] for row in conn.cursor().stream("SELECT id FROM probe_copy ORDER BY id")]
+        return expect_equal(streamed, [1, 2])
+
+
+def psycopg_nested_values(ctx):
+    from psycopg.types.json import Jsonb
+    with ctx.connect() as conn:
+        row = conn.execute("SELECT {'a': 1, 'b': 'x'}, to_json({'a': 1, 'b': 'x'}), [1, 2]").fetchone()
+        problem = expect_equal(row, (("1", "x"), {"a": 1, "b": "x"}, [1, 2]))
+        if problem:
+            return problem
+        return expect_error(lambda: conn.execute("SELECT %s", (Jsonb({"a": 1}),)), "")
+
+
+def psycopg2_client_side_parameters(ctx):
+    try:
+        import psycopg2
+    except ImportError:
+        raise Skip("pip install psycopg2-binary")
+    ctx.psycopg()
+    conn = psycopg2.connect(ctx.dsn())
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT %s::DECIMAL(10,2), %s, %s::INTEGER", (Decimal("2.5"), None, 3))
+        problem = expect_equal(cur.fetchone(), (Decimal("2.50"), None, 3))
+        conn.rollback()
+        if problem:
+            return problem
+        def named():
+            named_cursor = conn.cursor(name="probe")
+            named_cursor.execute("SELECT 1")
+        return expect_error(named, "syntax error")
+    finally:
+        conn.close()
+
+
+def asyncpg_behaviour(ctx):
+    try:
+        import asyncio
+        import asyncpg
+    except ImportError:
+        raise Skip("pip install asyncpg")
+    ctx.psycopg()
+
+    async def run():
+        conn = await asyncpg.connect(host=ctx.host, port=ctx.port, user=ctx.user, password=ctx.password, database=DB)
+        try:
+            if await conn.fetchval("SELECT $1::DECIMAL(10,2)", Decimal("3.50")) != Decimal("3.50"):
+                return "Decimal parameter changed"
+            try:
+                await conn.fetchval("SELECT $1::FLOAT[3]", [1.0, 2.0, 3.0])
+                return "fixed-size array parameter now works"
+            except Exception as error:
+                if "incorrect binary data format" not in str(error):
+                    return f"unexpected error: {error}"
+            if await conn.fetchval("SELECT $1::FLOAT[]::FLOAT[3]", [1.0, 2.0, 3.0]) != [1.0, 2.0, 3.0]:
+                return "list cast workaround changed"
+            try:
+                async with conn.transaction():
+                    async with conn.transaction():
+                        await conn.execute("SELECT 1")
+                return "nested transaction now works"
+            except Exception as error:
+                if "syntax error" not in str(error):
+                    return f"unexpected error: {error}"
+            return None
+        finally:
+            await conn.close()
+
+    return asyncio.run(run())
+
+
+def sqlalchemy_behaviour(ctx):
+    try:
+        from sqlalchemy import Integer, Numeric, String, create_engine, inspect, text
+        from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+    except ImportError:
+        raise Skip("pip install sqlalchemy psycopg2-binary")
+    if importlib.util.find_spec("psycopg2") is None:
+        raise Skip("pip install psycopg2-binary")
+    ctx.psycopg()
+
+    class Base(DeclarativeBase):
+        pass
+
+    class Item(Base):
+        __tablename__ = "probe_item"
+        id: Mapped[int] = mapped_column(Integer, primary_key=True)
+        name: Mapped[str] = mapped_column(String(20))
+        price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=True)
+
+    engine = create_engine(ctx.url("psycopg2"))
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("DROP TABLE IF EXISTS probe_item"))
+        problem = expect_error(lambda: Base.metadata.create_all(engine), "More than one row returned by a subquery")
+        if problem:
+            return f"create_all: {problem}"
+        Base.metadata.create_all(engine, checkfirst=False)
+        with Session(engine) as session:
+            session.add_all([Item(name="a", price=Decimal("1.50")), Item(name="b", price=None)])
+            session.commit()
+        with engine.connect() as conn:
+            if conn.execute(text("SELECT count(*) FROM probe_item")).scalar() != 2:
+                return "ORM insert changed"
+        problem = expect_error(lambda: inspect(engine).get_columns("probe_item"),
+                               "json_build_object does not exist")
+        if problem:
+            return f"reflection: {problem}"
+
+        def nested():
+            with Session(engine) as session:
+                with session.begin_nested():
+                    session.add(Item(name="c"))
+                session.commit()
+        problem = expect_error(nested, "syntax error")
+        if problem:
+            return f"begin_nested: {problem}"
+    finally:
+        engine.dispose()
+    engine = create_engine(ctx.url("psycopg"))
+    try:
+        problem = expect_error(lambda: engine.connect().close(), "rollback() forbidden", "SAVEPOINT")
+        if problem:
+            return f"psycopg dialect connect: {problem}"
+    finally:
+        engine.dispose()
+    engine = create_engine(ctx.url("psycopg"), use_native_hstore=False)
+    try:
+        with engine.connect() as conn:
+            return expect_equal(conn.execute(text("SELECT 7/2")).scalar(), 3)
+    finally:
+        engine.dispose()
+
+
+def mcp_tools(ctx):
+    if not ctx.http:
+        raise Skip("pass --http with the ?api=mcp endpoint")
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode()
+    status, _ = post(ctx.http + "/_mcp", body, {"Content-Type": "application/json"})
+    if status != 401:
+        return f"expected 401 without Authorization, got {status}"
+    status, payload = post(ctx.http + "/_mcp", body, {"Content-Type": "application/json", **ctx.authorization()})
+    names = sorted(t["name"] for t in json.loads(payload)["result"]["tools"])
+    problem = expect_equal(names, ["check_sql", "describe_object", "list_docs", "list_objects", "read_doc", "search_docs"])
+    if problem:
+        return problem
+    call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+            "params": {"name": "check_sql", "arguments": {"sql": "SELEC 1"}}}
+    status, payload = post(ctx.http + "/_mcp", json.dumps(call).encode(),
+                           {"Content-Type": "application/json", **ctx.authorization()})
+    text = json.loads(payload)["result"]["content"][0]["text"]
+    return None if text.startswith("Invalid:") else f"check_sql answered {text[:80]!r}"
+
+
+def otel_ingest(ctx):
+    if not ctx.otel:
+        raise Skip("pass --otel with the ?api=otel endpoint")
+    marker = f"probe-{int(time.time())}"
+    record = {"resourceLogs": [{"resource": {"attributes": [
+        {"key": "service.name", "value": {"stringValue": "probe"}}]},
+        "scopeLogs": [{"logRecords": [{"timeUnixNano": str(time.time_ns()), "severityText": "INFO",
+                                        "body": {"stringValue": f"connection reset {marker}"}}]}]}]}
+    body = json.dumps(record).encode()
+    headers = {"Content-Type": "application/json"}
+    status, _ = post(ctx.otel + "/v1/logs", body, headers)
+    if status != 401:
+        return f"expected 401 without Authorization, got {status}"
+    status, _ = post(ctx.otel + "/v1/logs", gzip.compress(body),
+                     {**headers, "Content-Encoding": "gzip", **ctx.authorization()})
+    if status != 400:
+        return f"expected 400 for a gzip body, got {status}"
+    status, payload = post(ctx.otel + "/v1/logs", body, {**headers, **ctx.authorization()})
+    if (status, payload.strip()) != (200, b"{}"):
+        return f"expected 200 {{}}, got {status} {payload[:80]!r}"
+    psycopg = ctx.psycopg()
+    with psycopg.connect(ctx.dsn("postgres"), autocommit=True) as conn:
+        conn.execute("VACUUM (REFRESH_TABLE) otel_logs")
+        found = conn.execute("SELECT count(*) FROM otel_logs WHERE body @@ %s AND service_name = 'probe'",
+                             (marker,)).fetchone()[0]
+    return expect_equal(found, 1)
+
+
+def es_api(ctx):
+    if not ctx.es:
+        raise Skip("pass --es with the ?api=es endpoint")
+    headers = {"Content-Type": "application/json", **ctx.authorization()}
+
+    def call(method, path, body=None):
+        data = json.dumps(body).encode() if body is not None else None
+        status, payload, response_headers = send(method, ctx.es + path, data, headers)
+        return status, json.loads(payload) if payload.strip() else None, response_headers
+
+    status, root, root_headers = call("GET", "/")
+    if status != 200 or root["version"]["number"] != "8.11.0" or root_headers.get("X-Elastic-Product") != "Elasticsearch":
+        return f"GET / answered {status} {root}"
+    call("DELETE", "/probe_es")
+    status, _, _ = call("PUT", "/probe_es", {"mappings": {"properties": {
+        "title": {"type": "text"}, "tag": {"type": "keyword"}}}})
+    if status != 200:
+        return f"index creation answered {status}"
+    try:
+        document = {"title": "Running shoes", "tag": "Shoes"}
+        checks = [
+            ("first write", call("PUT", "/probe_es/_doc/1?refresh=true", document)[0], 201),
+            ("second write of the same id", call("PUT", "/probe_es/_doc/1", document)[0], 409),
+            ("write to a missing index", call("POST", "/probe_missing/_doc", document)[0], 404),
+        ]
+
+        def hits(query):
+            return call("POST", "/probe_es/_search", {"query": query})[1]["hits"]["total"]["value"]
+
+        call("PUT", "/probe_es/_doc/2?refresh=true", {"title": "Running late", "tag": "Other"})
+        psycopg = ctx.psycopg()
+        with psycopg.connect(ctx.dsn("postgres"), autocommit=True) as conn:
+            conn.execute("DELETE FROM es.probe_es WHERE _id = '2'")
+            conn.execute("VACUUM (REFRESH_TABLE) es.probe_es")
+            rows = conn.execute("SELECT count(_id) FROM es.\"probe_es$text\" WHERE title @@ 'running'").fetchone()[0]
+        count = call("POST", "/probe_es/_count", {"query": {"match": {"title": "running"}}})[1]["count"]
+        checks.append(("rows after an SQL delete", rows, 1))
+        checks.append(("_count after an SQL delete", count, 2))
+        checks += [
+            ("no stemming", hits({"match": {"title": "run"}}), 0),
+            ("match", hits({"match": {"title": "running"}}), 1),
+            ("should ignored next to must", hits({"bool": {"must": [{"match": {"title": "running"}}],
+                                                          "should": [{"term": {"tag": "nothing"}}]}}), 1),
+            ("should required with minimum_should_match 1",
+             hits({"bool": {"must": [{"match": {"title": "running"}}], "should": [{"term": {"tag": "nothing"}}],
+                            "minimum_should_match": 1}}), 0),
+        ]
+        failed = [f"{name}: {actual} instead of {expected}" for name, actual, expected in checks if actual != expected]
+        return "; ".join(failed) or None
+    finally:
+        call("DELETE", "/probe_es")
+
+
+def shell(ctx, script, *flags):
+    if not ctx.serened:
+        raise Skip("pass --serened")
+    result = subprocess.run([ctx.serened, "shell", *flags], input=script, capture_output=True, text=True, timeout=300)
+    return result.stdout + result.stderr
+
+
+def shell_semantics_differ(ctx):
+    return expect_equal(shell(ctx, "SELECT 7/2 AS v;\n", ":memory:", "-csv").split(), ["v", "3.5"])
+
+
+def shell_safe_mode_sandbox(ctx):
+    with tempfile.TemporaryDirectory() as allowed, tempfile.TemporaryDirectory() as other:
+        with open(os.path.join(allowed, "people.csv"), "w") as f:
+            f.write("id,name\n1,ann\n")
+        with open(os.path.join(other, "secret.csv"), "w") as f:
+            f.write("x\n1\n")
+        out = shell(ctx, f"""SET allow_persistent_secrets = false;
+SET allowed_directories = ['{allowed}/'];
+.safe_mode
+SELECT name FROM read_csv('{allowed}/people.csv');
+SELECT * FROM read_csv('{other}/secret.csv');
+SET allowed_directories = ['/'];
+.sh echo escaped
+COPY (SELECT 1 AS x) TO '{allowed}/out.parquet' (FORMAT parquet);
+""", ":memory:", "-csv")
+        checks = {
+            "reads the allowed directory": "ann" in out,
+            "refuses other paths": "file system operations are disabled by configuration" in out,
+            "locks the configuration": "the configuration has been locked" in out,
+            "blocks the shell escape": "escaped" not in out,
+            "writes inside the allowed directory": os.path.exists(os.path.join(allowed, "out.parquet")),
+        }
+        failed = [name for name, ok in checks.items() if not ok]
+        return f"safe mode no longer {', '.join(failed)}" if failed else None
+
+
+def shell_docs_offline(ctx):
+    out = shell(ctx, "", "--safe", "-csv", "-c", "SELECT kind, path FROM sdb_docs.object('ts_levenshtein')")
+    return None if "function" in out and "sql/functions/search/full-text.md" in out else f"unexpected output: {out[:200]}"
+
+
+PROBES = [
+    ("psycopg-decimal-parameter-fails", psycopg_decimal_parameter_fails,
+     ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
+    ("psycopg-decimal-text-dumper-works", psycopg_decimal_text_dumper_works,
+     ["skills/serenedb-apps/references/drivers.md"]),
+    ("psycopg-untyped-null-before-binary", psycopg_untyped_null_before_binary,
+     ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
+    ("psycopg-float-list-is-double", psycopg_float_list_is_double,
+     ["skills/serenedb-apps/SKILL.md", "skills/serenedb-search/references/vector-geo.md"]),
+    ("psycopg-nested-transaction-fails", psycopg_nested_transaction_fails,
+     ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
+    ("psycopg-named-cursor-fails", psycopg_named_cursor_fails,
+     ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
+    ("psycopg-stream-and-copy-work", psycopg_stream_and_copy_work,
+     ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
+    ("psycopg-nested-values", psycopg_nested_values,
+     ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
+    ("psycopg2-client-side-parameters", psycopg2_client_side_parameters,
+     ["skills/serenedb-apps/references/drivers.md"]),
+    ("asyncpg-behaviour", asyncpg_behaviour,
+     ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
+    ("sqlalchemy-behaviour", sqlalchemy_behaviour,
+     ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
+    ("mcp-tools", mcp_tools,
+     ["skills/serenedb-docs/SKILL.md", "skills/serenedb-docs/references/tools.md", "skills/serenedb-docs/references/mcp.md"]),
+    ("otel-ingest", otel_ingest,
+     ["skills/serenedb-observability/SKILL.md"]),
+    ("es-api", es_api,
+     ["skills/serenedb-search/references/elasticsearch.md"]),
+    ("shell-semantics-differ", shell_semantics_differ,
+     ["skills/serenedb-docs/SKILL.md", "skills/serenedb-sql/SKILL.md"]),
+    ("shell-safe-mode-sandbox", shell_safe_mode_sandbox,
+     ["skills/serenedb-files/SKILL.md"]),
+    ("shell-docs-offline", shell_docs_offline,
+     ["skills/serenedb-docs/SKILL.md", "skills/serenedb-docs/references/tools.md"]),
+]

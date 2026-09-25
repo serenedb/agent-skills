@@ -11,6 +11,8 @@
   against a `serened` build.
 - `tests/objects.txt`, `tests/lookups.tsv` and `tests/heldout.tsv` are its
   inputs.
+- `tools/check_probes.py` checks server behaviour; `tests/probes/*.sql` and
+  `tests/probes/probes.py` are its probes.
 - `evals/<case>/` holds `claude plugin eval` cases.
 
 ## What a skill may contain
@@ -40,13 +42,18 @@ the docs in serenedb/serenedb first and route to the new section.
   mention every reference file in SKILL.md.
 - **Voice.** Plain sentences, no em or en dashes, no Oxford commas.
 - **Checked claims.** Every behaviour a skill states was checked on a server.
-  Mark nothing as true that you have not run.
+  Mark nothing as true that you have not run. A behaviour that can change
+  between releases (a default, an error message, a missing feature, a bug with
+  a workaround) gets a probe whose `backs:` line names the skill files that
+  state it.
 
 ## Checks
 
 ```bash
 python3 tools/lint.py
 python3 tools/check_docs.py --serened /path/to/serened
+python3 tools/check_probes.py --port 7890 --http http://127.0.0.1:8080 \
+  --otel http://127.0.0.1:4318 --es http://127.0.0.1:9200 --serened /path/to/serened
 claude plugin validate .
 ```
 
@@ -60,9 +67,14 @@ claude plugin validate .
 When a page gets fixed, the errata row fails the check: delete the row. Don't
 edit the quote to keep it alive.
 
-Behavioral evals (`claude plugin eval .`) call a model and cost money. Run them
-when changing what a skill tells the agent to do, and add a case for every new
-trap.
+When a probe fails, the server changed. Update every file on its `backs:`
+line first, then the probe's expectation, in the same change.
+
+Behavioral evals (`claude plugin eval . --judge-model sonnet`) call a model and
+cost money, about 3 USD per run of the suite. Run them when changing what a
+skill tells the agent to do, and add a case for every new trap. Every case has
+a `trigger` grader for the skill that should fire; check mechanical facts with
+`regex` graders and keep the `llm` grader for what needs judgement.
 
 ## Commits
 
