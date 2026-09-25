@@ -1,0 +1,27 @@
+{
+  "name": "serenedb",
+  "version": "0.3.1",
+  "description": "Skills that tell a coding agent which SereneDB docs page answers a task, what to check before it hands over SQL and which PostgreSQL habits fail in SereneDB.",
+  "author": {
+    "name": "SereneDB",
+    "url": "https://github.com/serenedb"
+  },
+  "homepage": "https://serenedb.com",
+  "repository": "https://github.com/serenedb/agent-skills",
+  "license": "Apache-2.0",
+  "keywords": [
+    "serenedb",
+    "sql",
+    "postgresql",
+    "search",
+    "full-text-search",
+    "bm25",
+    "vector-search",
+    "iceberg",
+    "parquet",
+    "mcp",
+    "opentelemetry",
+    "sqlalchemy",
+    "elasticsearch"
+  ]
+}

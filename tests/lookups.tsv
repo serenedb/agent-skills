@@ -1,0 +1,35 @@
+# query	expected pages (any one, comma-separated)	top k	directory scope (optional)
+# Every phrasing the skills promise will land, and common ones that must keep
+# landing. All must pass.
+autocomplete as you type	cookbook/search/autocomplete.md	3
+spell correction suggestions	cookbook/search/spell-correction.md	3
+fuzzy search typo tolerance	sql/indexes/inverted/full-text-search.md,cookbook/search/fuzzy-search.md,sql/functions/search/full-text.md	3
+edge n-gram	sql/functions/search/tokenizers/generate_ngrams.md,sql/functions/search/tokenizers/split_text.md	3
+filtered ann	sql/indexes/inverted/hybrid-search.md	3
+reciprocal rank fusion	cookbook/search/reciprocal-rank-fusion.md,sql/indexes/inverted/hybrid-search.md	3
+querying an inverted index	sql/indexes/inverted/index.md	3
+to_tsquery field prefix multi field	sql/functions/search/full-text.md	3
+match operator	sql/functions/search/full-text.md	3
+a ^ factor boost	sql/functions/search/full-text.md,sql/functions/search/scoring.md	3
+index external data	sql/indexes/inverted/external-data.md,cookbook/search/indexing-external-data.md	3
+CREATE SERVER	sql/statements/create_server/index.md	3
+connect to postgresql database	sql/statements/create_server/index.md,integrations/databases/postgresql.md	3
+read_csv parameters	data_import_and_export/csv/overview.md	3
+write parquet file	data/formats/parquet.md	3
+aws credentials	configuration/aws_credentials.md	3
+which credential should I use	configuration/aws_credentials.md,configuration/azure_credentials.md,configuration/google_cloud_credentials.md	3
+glob function to find filenames	data_import_and_export/multiple_files/overview.md	3
+system requirements	installation/index.md	3
+model context protocol	sql/functions/docs.md	3
+GRANT	sql/statements/grant/index.md	3
+ALTER ROLE	sql/statements/alter_role/index.md	3
+a ## b	sql/functions/search/full-text.md	3
+@@ operator	sql/functions/search/full-text.md	3
+levenshtein	cookbook/search/fuzzy-search.md,sql/functions/text.md	3
+attach postgres	integrations/databases/postgresql.md,sql/statements/attach/index.md	3
+csv to parquet	data/formats/parquet.md	3
+s3 credentials	configuration/aws_credentials.md	3
+list files in s3 bucket	data/object-storage/index.md	3
+install serenedb	get-started/quick-start.md	3
+mcp endpoint	integrations/coding-agents.md	3
+grant select on table	sql/statements/grant/index.md	3

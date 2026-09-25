@@ -1,0 +1,77 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: serenedb release tag to check the skills against
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  SERENED_RELEASE: ${{ inputs.release || vars.SERENED_RELEASE }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - run: python3 -m pip install --user pyyaml
+      - run: python3 tools/lint.py
+
+  docs:
+    if: ${{ inputs.release || vars.SERENED_RELEASE }}
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - name: Download serened
+        run: |
+          gh release download "$SERENED_RELEASE" --repo serenedb/serenedb --pattern 'serenedb-*-linux-amd64.tar.gz'
+          tar -xzf serenedb-*-linux-amd64.tar.gz
+          echo "SERENEDB=$(ls -d "$PWD"/serenedb-*-linux-amd64/usr/bin/serenedb)" >> "$GITHUB_ENV"
+      - run: python3 tools/check_docs.py --serenedb "$SERENEDB"
+
+  probes:
+    if: ${{ inputs.release || vars.SERENED_RELEASE }}
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - name: Download serened
+        run: |
+          gh release download "$SERENED_RELEASE" --repo serenedb/serenedb --pattern 'serenedb-*-linux-amd64.tar.gz'
+          tar -xzf serenedb-*-linux-amd64.tar.gz
+          echo "SERENED=$(ls -d "$PWD"/serenedb-*-linux-amd64/usr/bin/serened)" >> "$GITHUB_ENV"
+          echo "SERENEDB=$(ls -d "$PWD"/serenedb-*-linux-amd64/usr/bin/serenedb)" >> "$GITHUB_ENV"
+      - name: Install clients
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          python3 -m pip install --user 'psycopg[binary]' psycopg2-binary asyncpg sqlalchemy
+      - name: Start serened
+        run: |
+          "$SERENED" "$RUNNER_TEMP/data" \
+            --listen='postgres://127.0.0.1:7890,http://127.0.0.1:8080?api=mcp,http://127.0.0.1:4318?api=otel,http://127.0.0.1:9200?api=es' \
+            > "$RUNNER_TEMP/serened.log" 2>&1 &
+          for i in $(seq 1 60); do
+            pg_isready -h 127.0.0.1 -p 7890 -q && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/serened.log"
+          exit 1
+      - run: >-
+          python3 tools/check_probes.py --host 127.0.0.1 --port 7890
+          --http http://127.0.0.1:8080 --otel http://127.0.0.1:4318 --es http://127.0.0.1:9200
+          --serenedb "$SERENEDB"
+      - if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/serened.log"

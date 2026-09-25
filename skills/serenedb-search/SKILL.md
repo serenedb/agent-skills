@@ -1,0 +1,174 @@
+---
+name: serenedb-search
+description: >-
+  Builds and debugs search on SereneDB: inverted indexes, full-text queries
+  with @@ and the ts_* functions and BM25 ranking. Covers text search
+  dictionaries, facets with ts_dict_* and highlighting. Covers vector kNN,
+  hybrid and geo search. Covers features like autocomplete, synonyms and fuzzy
+  matching or did you mean. Covers the Elasticsearch-compatible HTTP API for
+  existing Elasticsearch clients such as elasticsearch-py. Use it when adding
+  search to a SereneDB table or when porting Elasticsearch or PostgreSQL
+  full-text search (tsvector, ts_rank, GIN). Use it when a search query
+  errors, is slow or finds nothing.
+license: Apache-2.0
+compatibility: Checking plans needs a serened server or serenedb shell; lookups also work through the hosted docs search.
+---
+
+# Search on SereneDB
+
+Search in SereneDB is one index type, `USING inverted`. It serves full text,
+exact values and ranges, and also facets, vectors and geo shapes. PostgreSQL
+full-text search does not exist here: `tsvector`, `ts_rank` and GIN all fail,
+and references/postgres-fts.md names the replacements. How to look things up
+is in the serenedb-docs skill; this one says where to look for search and what
+to check.
+
+## 1. Start from a recipe
+
+The cookbook has a recipe for most search features. Find it with a scoped
+lookup:
+
+```sql
+SELECT path FROM sdb_docs.search('<what the user wants>', 100)
+WHERE starts_with(path, 'cookbook/search/') AND path <> 'cookbook/search/index.md'
+LIMIT 3;
+```
+
+Run the hosted `search_docs` with the same words too and keep its
+`cookbook/search` hits. Then:
+1. Read the best recipe whole with `read_doc`.
+2. Read the reference pages it links for the exact semantics.
+3. Run `describe_object` on each function before you use it.
+
+references/features.md maps user intents to recipes, including the tasks no
+recipe covers yet.
+
+Every full-text setup has this shape; take the analyzer and its options from
+the docs:
+
+```sql
+CREATE TEXT SEARCH DICTIONARY <dict> AS split_text(case := 'lower') WITH (frequency, position, norm);
+CREATE INDEX <idx> ON <table> USING inverted (<key>, <col> <dict>, <col2> <dict>);
+SELECT <key>, BM25(<idx>.tableoid) AS score
+FROM <idx>
+WHERE <col> @@ '<words>' OR <col2> @@ '<words>'
+ORDER BY score DESC LIMIT 10;
+```
+
+The dictionary takes an analyzer expression and flags, `AS <template>(...) WITH (...)`.
+PostgreSQL's option list `(TEMPLATE = ..., ...)` is a syntax error.
+`sql/statements/create_text_search_dictionary/index.md#the-analyzer-expression`
+
+## 2. Rules that fail quietly
+
+Each rule names the page that owns it. Read that page before building on the
+rule.
+
+- **A vector kNN is approximate** through the table and through its index.
+  Set `sdb_ann_force_exact` when exact neighbours matter.
+  `sql/indexes/inverted/vector-search.md#k-nearest-neighbor-knn`
+- **Query a view's index by its name.** A table answers through its own name
+  too. A view does not read its own index: a kNN through the view computes
+  every distance, and `@@` fails unless the table under the view is indexed.
+  `sql/indexes/inverted/views.md`
+- **The index of a view over tables returns only the columns it stores.** An
+  indexed text or number column is not stored; list it in `INCLUDE`. The index
+  of a plain view over files, a lake or an attached database reads the other
+  columns from the source and needs no `INCLUDE`.
+  `sql/indexes/inverted/views.md#generic-views`
+- **A partial index filters only by its own name.** A query on the table
+  returns the rows outside the index's `WHERE` too.
+  `sql/statements/create_index/inverted.md#partial-indexes`
+- **The dictionary's feature flags decide how matches rank.** Without
+  `frequency` every match of a term scores the same, and without `norm` BM25
+  ignores the column's length. `sql/functions/search/scoring.md#requirements`
+- **Phrases without `position` run slower**, and fail on a view index that
+  does not keep the text.
+  `sql/indexes/inverted/full-text-search.md#phrases-without-positions`
+- **No dictionary means verbatim.** A column without one matches whole values,
+  case-sensitively. `sql/indexes/inverted/index.md#operator-classes-and-fields`
+- **A bare string after `@@` is an OR of its tokens.** Use `plainto_tsquery`
+  or `ts_all` for AND. `sql/indexes/inverted/full-text-search.md`
+- **A string that is itself a query expression runs as one**, bound parameters
+  included: `ts_like('%')` typed into a search box matches every row. Pass
+  search-box input through `plainto_tsquery`, which takes any text.
+  `sql/data_types/tsquery.md#query-text-in-a-string`
+- **`websearch_to_tsquery` finds nothing when one word has no tokens**, such as
+  the `&` in `salt & pepper` or a stop word the dictionary removes. A quoted
+  part without tokens raises an error. Use it when the search box needs quotes,
+  OR and minus, and take such words out of the input first. `to_tsquery` has
+  the same gap. `sql/functions/search/full-text.md#websearch_to_tsquery`
+- **Query an indexed expression with the same expression.** `concat(a, b)` for
+  an indexed `a || b`, or a cast to another type, is a different one: `@@` on
+  it fails and other predicates skip the index.
+  `sql/indexes/inverted/modeling.md#indexing-expressions`
+- **One scorer per index scan.** It takes the `tableoid` of the table or index
+  that the same subquery reads. Over a table, that subquery also needs a
+  search predicate. `sql/functions/search/scoring.md#requirements`
+- **Pattern functions skip analysis.** `ts_like`, `ts_starts_with` and
+  `ts_regexp` match stored terms, so normalize the pattern yourself. A leading
+  `%` walks the whole term dictionary; infix search wants a wildcard or sparse
+  n-gram dictionary. `sql/functions/search/full-text.md#ts_like`
+- **The vector operator must match the index metric.** `<->` is l2 and `<=>`
+  is cosine. `<#>` is inner product and `<+>` is l1. A mismatch still returns correct
+  distances, from a full scan. `sql/functions/vector.md#choosing-a-metric`
+- **Indexes over views, files and Iceberg move only on `REINDEX INDEX`** or
+  with `reindex_interval`. `sql/indexes/inverted/views.md#refreshing-the-index`
+- **One name, several meanings.** `&&` is AND for TSQUERY and a bounding box
+  test for geometry. `<->` is a distance for vectors and for geometry, and
+  TSQUERY has none. `ST_Intersects` is a search predicate on an indexed column
+  and a scalar on geometry values. `describe_object` can miss the meaning you
+  need, so read `sql/functions/search/full-text.md#tsquery-operators`,
+  `sql/functions/vector.md` or `sql/functions/search/geo.md`.
+
+## 3. Text analysis
+
+- Preview analysis on both sides before trusting a match. `ts_lexize` shows
+  what a dictionary stores, and every template is also a scalar function you
+  can call on a sample.
+  `sql/indexes/inverted/text-analysis.md#the-same-analysis-at-index-time-and-query-time`
+- Each template has its own page, and `list_docs('sql/functions/search/tokenizers/')`
+  lists them. `describe_object` on a template name lands on the overview of all
+  templates, so open the template's page directly.
+- Choose templates by data and by query type with references/analysis.md.
+
+## 4. Check the plan
+
+Run `check_sql` on the final query, or `EXPLAIN` in a SQL session, and read the
+plan (references/plan.md):
+- `IRESEARCH_SCAN` with `Index Filter` means the index serves the predicate.
+  A `Column Filter` means it does not.
+- `Score:` names the scorer. A served vector kNN shows the distance there, with
+  a `Top: k` row.
+- `Top: k, optimized` means the scorer can use WAND pruning. The filter's shape
+  decides whether it does.
+- `TsDict:` shows aggregates served from the term dictionary.
+- `@@`, a geo predicate or a scorer that is left in a `Column Filter` or in an
+  operator above the scan means the index was not used. `check_sql` calls that
+  Valid, and it fails at run time.
+- A `TOP_N` over a PROJECTION that computes a distance means the kNN reads
+  every row. The operator does not match the metric, the query vector is not
+  cast to the column's type or the query names a view instead of its index.
+
+When a query errors, look the message up in references/errors.md before
+searching.
+
+## 5. Porting and neighbours
+
+- **PostgreSQL full-text search:** references/postgres-fts.md.
+- **Elasticsearch** queries, analyzers and aggregations:
+  references/elasticsearch.md.
+- **Vector, hybrid and geo:** references/vector-geo.md.
+- **Indexing data in files, lakes or other databases:** the serenedb-data
+  skill, then `sql/indexes/inverted/views.md`.
+
+## References
+
+- references/features.md: intent to recipe to reference pages
+- references/reference-map.md: reading order per task in the reference pages
+- references/analysis.md: which template page to read for which data and query
+- references/plan.md: EXPLAIN markers of inverted index scans
+- references/errors.md: error messages and the page that explains each
+- references/postgres-fts.md: PostgreSQL full-text habits and their replacements
+- references/elasticsearch.md: Elasticsearch vocabulary and where it lands
+- references/vector-geo.md: vector, hybrid and geo specifics
