@@ -1,0 +1,51 @@
+# Names the skills tell agents to resolve with describe_object or sdb_docs.object().
+ts_phrase
+ts_lexize
+ts_like
+ts_starts_with
+ts_regexp
+ts_levenshtein
+ts_any
+ts_all
+ts_compound
+ts_highlight
+ts_offsets
+ts_dict_agg
+BM25
+TFIDF
+plainto_tsquery
+websearch_to_tsquery
+to_tsquery
+ST_Intersects
+ST_Contains
+ST_Distance_Centroid
+ST_Distance_Between
+ai_embed
+cosine_distance
+l2_distance
+read_parquet
+read_json
+glob
+CREATE INDEX
+CREATE TEXT SEARCH DICTIONARY
+VACUUM
+CREATE SERVER
+COPY
+SET
+GRANT
+ALTER ROLE
+sdb_ivf_search_nprobe
+sdb_hnsw_ef_search
+sdb_rerank_factor
+integer_division
+current_setting
+pg_typeof
+strftime
+strptime
+regexp_matches
+format
+json_extract
+sdb_tables
+sdb_indexes
+.docs
+inverted

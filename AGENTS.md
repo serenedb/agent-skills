@@ -1,0 +1,69 @@
+# Notes for agents working on this repo
+
+## Layout
+
+- `skills/<name>/SKILL.md` plus optional `skills/<name>/references/*.md`, one
+  level deep. Nothing else goes in a skill directory.
+- `.claude-plugin/plugin.json` holds the only version. `marketplace.json`
+  lists the one plugin with source `./`.
+- `.mcp.json` registers the hosted docs search.
+- `tools/lint.py` checks structure; `tools/check_docs.py` checks content
+  against a `serened` build.
+- `tests/objects.txt`, `tests/lookups.tsv` and `tests/heldout.tsv` are its
+  inputs.
+- `evals/<case>/` holds `claude plugin eval` cases.
+
+## What a skill may contain
+
+Every line in a skill is one of these:
+
+1. a route: an intent and the page to read, as `` `path.md` `` or
+   `` `path.md#heading-slug` ``;
+2. a lookup recipe: which tool and which query shape;
+3. a venue rule: where a statement means what it says;
+4. a verification step: what to require in a plan or a probe;
+5. an errata row in `skills/serenedb-docs/references/errata.md`;
+6. a one-line trap for a failure that is silent or that the docs contradict,
+   with the page that owns it.
+
+No signatures, option tables, defaults or example SQL beyond a skeleton: those
+come from the docs at run time. When a skill needs content the docs lack, fix
+the docs in serenedb/serenedb first and route to the new section.
+
+## Writing rules
+
+- **Front matter.** Spec keys only (`name`, `description`, `license`,
+  `compatibility`, `allowed-tools`). `name` equals the directory name.
+- **Descriptions.** Third person, at most 1,024 characters. Say what the skill
+  does, when to use it and what it is not for. No "MUST USE".
+- **Size.** SKILL.md stays under 500 lines; move tables to references and
+  mention every reference file in SKILL.md.
+- **Voice.** Plain sentences, no em or en dashes, no Oxford commas.
+- **Checked claims.** Every behaviour a skill states was checked on a server.
+  Mark nothing as true that you have not run.
+
+## Checks
+
+```bash
+python3 tools/lint.py
+python3 tools/check_docs.py --serened /path/to/serened
+claude plugin validate .
+```
+
+`check_docs.py` must pass against the serened build the skills target:
+- every cited path and heading slug resolves;
+- every errata row still quotes its page;
+- every name in `tests/objects.txt` resolves;
+- every lookup in `tests/lookups.tsv` lands;
+- at least 80% of `tests/heldout.tsv` lands.
+
+When a page gets fixed, the errata row fails the check: delete the row. Don't
+edit the quote to keep it alive.
+
+Behavioral evals (`claude plugin eval .`) call a model and cost money. Run them
+when changing what a skill tells the agent to do, and add a case for every new
+trap.
+
+## Commits
+
+Commits and PRs carry no AI attribution lines.

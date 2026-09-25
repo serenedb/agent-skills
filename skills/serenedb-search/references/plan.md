@@ -1,0 +1,31 @@
+# Reading inverted index plans
+
+`check_sql` returns the plan without running the query. Read the scan box.
+
+| Marker | Meaning |
+|---|---|
+| `IRESEARCH_SCAN` with `Index: <name>` | the query reads an inverted index |
+| `Lookup: table` / `Lookup: search` | a table with an index, or a search table |
+| `Index Filter:` and a tree (`Term`, `Terms`, `Or`, `All`, ...) | the predicates the index serves |
+| `Column Filter:` | predicates checked row by row after the scan, not served by the index |
+| `Score: bm25(k1=1.2, b=0.75)` | the scorer the scan computes |
+| `Top: k, optimized` | WAND pruning is on; `Top: k` without `optimized` means it is not |
+| `TsDict:` | aggregates answered from the term dictionary |
+| `Merge: max` | a `::merge` policy inside the filter tree |
+| `Offsets`, `Bounds`, `Min Score`, `Output` | offsets for highlighting, range bounds, score cut-off, the columns produced |
+| `~N rows` | the planner's estimate |
+
+Signs the index was not used:
+- a FILTER or PROJECTION above a plain scan that still holds `@@`, a
+  `*_matches(` call, `ST_Distance_*`, `ts_highlight` or a scorer;
+- a vector query with no `IRESEARCH_SCAN`, which usually means an operator that
+  does not match the index metric;
+- a `Column Filter` holding the predicate you meant to index.
+
+Pruning (`Top: k, optimized`) needs all of these: `optimize_top_k` on the
+index, the same scorer and parameters in `ORDER BY ... DESC LIMIT k`, and a
+filter that is one term or an OR of terms. See
+`sql/indexes/inverted/ranking.md#top-k-queries-and-wand-pruning`.
+
+The static plan on `sql/indexes/inverted/full-text-search.md#inspecting-the-query-plan`
+uses an older layout; trust the plan the server returns.

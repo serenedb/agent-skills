@@ -1,0 +1,201 @@
+# query	expected pages	top k	directory scope
+# Held-out cookbook intents, written per recipe before any search ran. The scoped
+# lookup of the serenedb-search skill must land at least 80% of them in its top 3.
+match exact value	cookbook/search/exact-value-matching.md	3	cookbook/search/
+filter by category keyword	cookbook/search/exact-value-matching.md	3	cookbook/search/
+exclude a value from search results	cookbook/search/exact-value-matching.md	3	cookbook/search/
+match any of several values	cookbook/search/exact-value-matching.md	3	cookbook/search/
+range query on string terms	cookbook/search/range-queries.md	3	cookbook/search/
+greater than filter on indexed column	cookbook/search/range-queries.md	3	cookbook/search/
+filter values between two bounds	cookbook/search/range-queries.md	3	cookbook/search/
+case insensitive search	cookbook/search/case-sensitivity-and-diacritics.md	3	cookbook/search/
+ignore accents in search	cookbook/search/case-sensitivity-and-diacritics.md	3	cookbook/search/
+accent insensitive matching	cookbook/search/case-sensitivity-and-diacritics.md	3	cookbook/search/
+case sensitive search	cookbook/search/case-sensitivity-and-diacritics.md	3	cookbook/search/
+wildcard search	cookbook/search/wildcard-search.md	3	cookbook/search/
+search with LIKE pattern	cookbook/search/wildcard-search.md	3	cookbook/search/
+infix substring search	cookbook/search/wildcard-search.md	3	cookbook/search/
+suffix match	cookbook/search/wildcard-search.md	3	cookbook/search/
+phrase search	cookbook/search/phrase-and-proximity-search.md	3	cookbook/search/
+words near each other	cookbook/search/phrase-and-proximity-search.md	3	cookbook/search/
+proximity search slop	cookbook/search/phrase-and-proximity-search.md	3	cookbook/search/
+exact phrase match	cookbook/search/phrase-and-proximity-search.md	3	cookbook/search/
+stemming	cookbook/search/stemming.md	3	cookbook/search/
+match running and runs	cookbook/search/stemming.md	3	cookbook/search/
+remove stopwords	cookbook/search/stemming.md	3	cookbook/search/
+word forms inflections	cookbook/search/stemming.md	3	cookbook/search/
+synonyms	cookbook/search/synonyms.md	3	cookbook/search/
+tv should match television	cookbook/search/synonyms.md	3	cookbook/search/
+synonym list	cookbook/search/synonyms.md	3	cookbook/search/
+wordnet	cookbook/search/synonyms.md	3	cookbook/search/
+typo tolerant search	cookbook/search/fuzzy-search.md	3	cookbook/search/
+fuzzy search	cookbook/search/fuzzy-search.md	3	cookbook/search/
+levenshtein	cookbook/search/fuzzy-search.md	3	cookbook/search/
+misspelled words still match	cookbook/search/fuzzy-search.md	3	cookbook/search/
+did you mean	cookbook/search/spell-correction.md	3	cookbook/search/
+spell correction suggestions	cookbook/search/spell-correction.md	3	cookbook/search/
+correct typos in the query	cookbook/search/spell-correction.md	3	cookbook/search/
+autocomplete as you type	cookbook/search/autocomplete.md	3	cookbook/search/
+type-ahead suggestions	cookbook/search/autocomplete.md	3	cookbook/search/
+search suggestions prefix	cookbook/search/autocomplete.md	3	cookbook/search/
+query completion	cookbook/search/autocomplete.md	3	cookbook/search/
+rank results by relevance	cookbook/search/ranking.md	3	cookbook/search/
+bm25	cookbook/search/ranking.md	3	cookbook/search/
+order by relevance score	cookbook/search/ranking.md	3	cookbook/search/
+tf-idf	cookbook/search/ranking.md	3	cookbook/search/
+sort search results by score	cookbook/search/ranking.md	3	cookbook/search/
+boost title field	cookbook/search/boosting.md	3	cookbook/search/
+weight title higher than body	cookbook/search/boosting.md	3	cookbook/search/
+boost a field	cookbook/search/boosting.md	3	cookbook/search/
+combine popularity with relevance	cookbook/search/boosting.md	3	cookbook/search/
+boost newer documents	cookbook/search/recency-and-decay.md	3	cookbook/search/
+time decay ranking	cookbook/search/recency-and-decay.md	3	cookbook/search/
+freshness boost	cookbook/search/recency-and-decay.md	3	cookbook/search/
+prefer recent results	cookbook/search/recency-and-decay.md	3	cookbook/search/
+pin results to top	cookbook/search/pinned-results.md	3	cookbook/search/
+promote sponsored results	cookbook/search/pinned-results.md	3	cookbook/search/
+pinned query	cookbook/search/pinned-results.md	3	cookbook/search/
+merchandising	cookbook/search/pinned-results.md	3	cookbook/search/
+reciprocal rank fusion	cookbook/search/reciprocal-rank-fusion.md	3	cookbook/search/
+combine two ranked lists	cookbook/search/reciprocal-rank-fusion.md	3	cookbook/search/
+merge results from multiple queries	cookbook/search/reciprocal-rank-fusion.md	3	cookbook/search/
+hybrid search	cookbook/search/hybrid-search.md	3	cookbook/search/
+semantic search with embeddings	cookbook/search/hybrid-search.md	3	cookbook/search/
+vector and keyword search together	cookbook/search/hybrid-search.md	3	cookbook/search/
+combine bm25 and vector	cookbook/search/hybrid-search.md	3	cookbook/search/
+more like this	cookbook/search/similar-documents.md	3	cookbook/search/
+find similar documents	cookbook/search/similar-documents.md	3	cookbook/search/
+near duplicate detection	cookbook/search/similar-documents.md	3	cookbook/search/
+minhash	cookbook/search/similar-documents.md	3	cookbook/search/
+facet counts	cookbook/search/faceted-search.md	3	cookbook/search/
+count per category	cookbook/search/faceted-search.md	3	cookbook/search/
+faceted navigation	cookbook/search/faceted-search.md	3	cookbook/search/
+distinct values of a column	cookbook/search/faceted-search.md	3	cookbook/search/
+filter sidebar counts	cookbook/search/faceted-search.md	3	cookbook/search/
+tag cloud	cookbook/search/tag-cloud.md	3	cookbook/search/
+most frequent words	cookbook/search/tag-cloud.md	3	cookbook/search/
+trending terms	cookbook/search/tag-cloud.md	3	cookbook/search/
+word frequency	cookbook/search/tag-cloud.md	3	cookbook/search/
+significant terms	cookbook/search/significant-terms.md	3	cookbook/search/
+terms over-represented in a category	cookbook/search/significant-terms.md	3	cookbook/search/
+characteristic words for a subset	cookbook/search/significant-terms.md	3	cookbook/search/
+count distinct over search results	cookbook/search/result-cardinality.md	3	cookbook/search/
+approximate distinct count	cookbook/search/result-cardinality.md	3	cookbook/search/
+how many results matched	cookbook/search/result-cardinality.md	3	cookbook/search/
+cardinality aggregation	cookbook/search/result-cardinality.md	3	cookbook/search/
+one result per group	cookbook/search/grouping-results.md	3	cookbook/search/
+top n per category	cookbook/search/grouping-results.md	3	cookbook/search/
+collapse results	cookbook/search/grouping-results.md	3	cookbook/search/
+field collapsing	cookbook/search/grouping-results.md	3	cookbook/search/
+join search results with another table	cookbook/search/search-with-joins.md	3	cookbook/search/
+search and aggregate revenue	cookbook/search/search-with-joins.md	3	cookbook/search/
+join full text search results	cookbook/search/search-with-joins.md	3	cookbook/search/
+highlight matched terms	cookbook/search/highlighting.md	3	cookbook/search/
+snippet	cookbook/search/highlighting.md	3	cookbook/search/
+search result snippets	cookbook/search/highlighting.md	3	cookbook/search/
+highlight search terms	cookbook/search/highlighting.md	3	cookbook/search/
+paginate search results	cookbook/search/pagination.md	3	cookbook/search/
+keyset pagination	cookbook/search/pagination.md	3	cookbook/search/
+load more	cookbook/search/pagination.md	3	cookbook/search/
+next page of results	cookbook/search/pagination.md	3	cookbook/search/
+match at least 2 of 3 terms	cookbook/search/terms-set.md	3	cookbook/search/
+minimum should match	cookbook/search/terms-set.md	3	cookbook/search/
+terms_set	cookbook/search/terms-set.md	3	cookbook/search/
+N of M	cookbook/search/terms-set.md	3	cookbook/search/
+saved searches alerting	cookbook/search/saved-searches.md	3	cookbook/search/
+percolator	cookbook/search/saved-searches.md	3	cookbook/search/
+reverse search	cookbook/search/saved-searches.md	3	cookbook/search/
+notify me when a document matches	cookbook/search/saved-searches.md	3	cookbook/search/
+near me search	cookbook/search/geospatial-search.md	3	cookbook/search/
+distance filter	cookbook/search/geospatial-search.md	3	cookbook/search/
+geo radius	cookbook/search/geospatial-search.md	3	cookbook/search/
+heatmap grid	cookbook/search/geospatial-search.md	3	cookbook/search/
+sort by distance	cookbook/search/geospatial-search.md	3	cookbook/search/
+search json fields	cookbook/search/json-search.md	3	cookbook/search/
+full text on nested json	cookbook/search/json-search.md	3	cookbook/search/
+index variant column	cookbook/search/json-search.md	3	cookbook/search/
+index an expression	cookbook/search/computed-values.md	3	cookbook/search/
+generated column index	cookbook/search/computed-values.md	3	cookbook/search/
+case insensitive exact lookup lower	cookbook/search/computed-values.md	3	cookbook/search/
+functional index	cookbook/search/computed-values.md	3	cookbook/search/
+index a view	cookbook/search/indexing-views.md	3	cookbook/search/
+search over a join	cookbook/search/indexing-views.md	3	cookbook/search/
+index alias	cookbook/search/indexing-views.md	3	cookbook/search/
+search parquet files on s3	cookbook/search/indexing-external-data.md	3	cookbook/search/
+full text search on csv files	cookbook/search/indexing-external-data.md	3	cookbook/search/
+index external files	cookbook/search/indexing-external-data.md	3	cookbook/search/
+iceberg search	cookbook/search/iceberg-insert-to-searchable.md	3	cookbook/search/
+make iceberg table searchable	cookbook/search/iceberg-insert-to-searchable.md	3	cookbook/search/
+reindex after insert	cookbook/search/iceberg-insert-to-searchable.md	3	cookbook/search/
+freshness barrier	cookbook/search/iceberg-insert-to-searchable.md	3	cookbook/search/
+one search box	cookbook/search/one-search-box.md	3	cookbook/search/
+search all columns	cookbook/search/one-search-box.md	3	cookbook/search/
+catch-all field	cookbook/search/one-search-box.md	3	cookbook/search/
+search across multiple columns	cookbook/search/one-search-box.md	3	cookbook/search/
+"did you mean"	cookbook/search/spell-correction.md	3	cookbook/search/
+did you mean suggestion for a misspelled search term	cookbook/search/spell-correction.md	3	cookbook/search/
+suggest correction for typo	cookbook/search/spell-correction.md	3	cookbook/search/
+match despite typos	cookbook/search/fuzzy-search.md	3	cookbook/search/
+fuzzy matching typos	cookbook/search/fuzzy-search.md	3	cookbook/search/
+autocomplete	cookbook/search/autocomplete.md	3	cookbook/search/
+prefix suggestions ranked by popularity	cookbook/search/autocomplete.md	3	cookbook/search/
+search as you type	cookbook/search/autocomplete.md	3	cookbook/search/
+relevance ranking	cookbook/search/ranking.md	3	cookbook/search/
+order results by bm25 score	cookbook/search/ranking.md	3	cookbook/search/
+relevance tuning	cookbook/search/boosting.md	3	cookbook/search/
+title matches should rank higher	cookbook/search/boosting.md	3	cookbook/search/
+recency	cookbook/search/recency-and-decay.md	3	cookbook/search/
+rank newer articles higher	cookbook/search/recency-and-decay.md	3	cookbook/search/
+decay by age	cookbook/search/recency-and-decay.md	3	cookbook/search/
+popularity saturation	cookbook/search/recency-and-decay.md	3	cookbook/search/
+rrf	cookbook/search/reciprocal-rank-fusion.md	3	cookbook/search/
+fuse rankings	cookbook/search/reciprocal-rank-fusion.md	3	cookbook/search/
+semantic search	cookbook/search/hybrid-search.md	3	cookbook/search/
+vector search plus full text	cookbook/search/hybrid-search.md	3	cookbook/search/
+related articles	cookbook/search/similar-documents.md	3	cookbook/search/
+deduplicate documents	cookbook/search/similar-documents.md	3	cookbook/search/
+facets	cookbook/search/faceted-search.md	3	cookbook/search/
+faceted search	cookbook/search/faceted-search.md	3	cookbook/search/
+count results per brand	cookbook/search/faceted-search.md	3	cookbook/search/
+rank words by how often they appear	cookbook/search/tag-cloud.md	3	cookbook/search/
+count unique results	cookbook/search/result-cardinality.md	3	cookbook/search/
+approx_count_distinct search	cookbook/search/result-cardinality.md	3	cookbook/search/
+top hits per bucket	cookbook/search/grouping-results.md	3	cookbook/search/
+best match per category	cookbook/search/grouping-results.md	3	cookbook/search/
+search with joins	cookbook/search/search-with-joins.md	3	cookbook/search/
+aggregate search results	cookbook/search/search-with-joins.md	3	cookbook/search/
+highlighting	cookbook/search/highlighting.md	3	cookbook/search/
+ts_highlight	cookbook/search/highlighting.md	3	cookbook/search/
+pagination	cookbook/search/pagination.md	3	cookbook/search/
+offset is slow	cookbook/search/pagination.md	3	cookbook/search/
+saved searches	cookbook/search/saved-searches.md	3	cookbook/search/
+alert when new document matches stored query	cookbook/search/saved-searches.md	3	cookbook/search/
+geospatial search	cookbook/search/geospatial-search.md	3	cookbook/search/
+find shops within 1 km	cookbook/search/geospatial-search.md	3	cookbook/search/
+nearest points ordered by distance	cookbook/search/geospatial-search.md	3	cookbook/search/
+searching json	cookbook/search/json-search.md	3	cookbook/search/
+json search	cookbook/search/json-search.md	3	cookbook/search/
+computed values	cookbook/search/computed-values.md	3	cookbook/search/
+expression index	cookbook/search/computed-values.md	3	cookbook/search/
+indexing views	cookbook/search/indexing-views.md	3	cookbook/search/
+create index on view	cookbook/search/indexing-views.md	3	cookbook/search/
+indexing external data	cookbook/search/indexing-external-data.md	3	cookbook/search/
+search s3 parquet without importing	cookbook/search/indexing-external-data.md	3	cookbook/search/
+search over iceberg	cookbook/search/iceberg-insert-to-searchable.md	3	cookbook/search/
+keep search index in sync with iceberg table	cookbook/search/iceberg-insert-to-searchable.md	3	cookbook/search/
+single search input across fields	cookbook/search/one-search-box.md	3	cookbook/search/
+concat columns into one searchable field	cookbook/search/one-search-box.md	3	cookbook/search/
+pattern matching wildcard percent underscore	cookbook/search/wildcard-search.md	3	cookbook/search/
+ts_like	cookbook/search/wildcard-search.md	3	cookbook/search/
+range queries	cookbook/search/range-queries.md	3	cookbook/search/
+lexicographic comparison of terms	cookbook/search/range-queries.md	3	cookbook/search/
+exact value matching	cookbook/search/exact-value-matching.md	3	cookbook/search/
+match several terms	cookbook/search/terms-set.md	3	cookbook/search/
+at least two of these skills	cookbook/search/terms-set.md	3	cookbook/search/
+synonym dictionary	cookbook/search/synonyms.md	3	cookbook/search/
+expand synonyms at query time	cookbook/search/synonyms.md	3	cookbook/search/
+stemming and stopwords	cookbook/search/stemming.md	3	cookbook/search/
+case sensitivity and diacritics	cookbook/search/case-sensitivity-and-diacritics.md	3	cookbook/search/
+strip accents	cookbook/search/case-sensitivity-and-diacritics.md	3	cookbook/search/
+phrase and proximity search	cookbook/search/phrase-and-proximity-search.md	3	cookbook/search/
+what makes this category distinctive	cookbook/search/significant-terms.md	3	cookbook/search/
