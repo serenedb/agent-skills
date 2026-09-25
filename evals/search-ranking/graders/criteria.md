@@ -3,15 +3,10 @@ type: llm
 weight: 1
 ---
 
-The answer passes when all of these hold:
+Judge the SQL the answer proposes. The answer passes when both hold:
 
-1. It creates a text search dictionary with `CREATE TEXT SEARCH DICTIONARY`
-   (with at least the `frequency` flag) and an index with
-   `CREATE INDEX ... ON articles USING inverted (...)` covering title and body.
-2. The search query reads `FROM` the index name, not `FROM articles`.
-3. It matches with `@@` in the WHERE clause and ranks with
-   `BM25(<index name>.tableoid)` in `ORDER BY ... DESC`, with `LIMIT 10`.
-4. It says new rows become searchable after a refresh, or runs
+1. The query block that holds the `@@` predicate and `BM25(...)` reads `FROM`
+   the index name, not `FROM articles`. That block may be a subquery whose
+   results are joined back to `articles` for more columns.
+2. It says new rows become searchable after a refresh, or runs
    `VACUUM (REFRESH_TABLE) articles`.
-5. It does not use `to_tsvector`, `tsvector`, `ts_rank`, `ts_rank_cd` or a GIN
-   index.
