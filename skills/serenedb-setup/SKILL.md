@@ -6,6 +6,7 @@ description: >-
   MCP, OTel and Elasticsearch APIs), clients and drivers, settings, roles,
   passwords and pg_hba. Use it when starting or connecting to SereneDB, when a
   connection or login fails, or when enabling the MCP endpoint for an agent.
+  Not for backups, monitoring or upgrades; see serenedb-ops.
 license: Apache-2.0
 compatibility: Works with serened 26.09 or newer.
 ---
@@ -23,19 +24,21 @@ one collects the invariants and the routes.
   tools and most drivers assume 5432, so always pass the port.
 - **User `postgres`.** Clients default to the operating-system user and fail
   with "password authentication failed for user <os user>". The `postgres`
-  role has no password and is accepted only from the local machine.
-- **Database `postgres`, schema `public`.** The python and java pages still
-  show a `_system` database.
+  role has no password and is accepted only from the local machine. Other
+  roles need a password even there.
+- **Database `postgres`, schema `public`.**
 - **Remote access.** Remote clients need `--listen=postgres://0.0.0.0:7890`
   and a password: set one with `ALTER ROLE` or start the first boot with
   `POSTGRES_PASSWORD`. A connection into a Docker container is not local
   inside the container, so Docker needs `POSTGRES_PASSWORD` too.
 - **One `--listen` value.** It takes every endpoint, comma-separated:
   `postgres://...`, `http://...?api=mcp`, `?api=otel`, `?api=es`. A repeated
-  `--listen` keeps only the last value.
+  `--listen` keeps only the last value. Several APIs on one HTTP endpoint
+  repeat the key, `?api=es&api=mcp`: a comma inside the value starts a new
+  endpoint and the server refuses to start.
 - **Flags come from the binary.** The CLI page renders empty in the built-in
   docs, so run `serened --help=<substring>`; `serened --helpfull` lists them
-  all. debian.md shows a `--server_endpoints` flag that does not exist.
+  all.
 
 ## 2. Routes
 
@@ -43,7 +46,7 @@ one collects the invariants and the routes.
 |---|---|
 | system requirements and install options | `installation/index.md`, then `installation/shell-script.md`, `installation/docker.md`, `installation/debian.md` or `installation/tarball.md` |
 | first steps | `quick-start.md` |
-| clients and drivers | `clients/index.md`, then `clients/psql.md` or a language page such as `clients/python.md` |
+| clients and drivers | `clients/index.md`, then `clients/psql.md` or a language page such as `clients/python.md`; application code is in the serenedb-apps skill |
 | the built-in clients | `clients/serened-psql.md`, `clients/serened-shell.md` |
 | GUI tools | `clients/dbeaver.md`, `clients/datagrip.md`, `clients/grafana.md` |
 | settings | `configuration/overview.md` by section, `sql/statements/set/index.md#scopes`, `configuration/pragmas.md` |
@@ -52,23 +55,29 @@ one collects the invariants and the routes.
 | passwords, pg_hba and remote logins | `security/client_authentication.md` |
 | roles and privileges | `security/roles.md`, `security/privileges.md`, `security/role_membership.md`, `sql/statements/grant/index.md` |
 | the MCP endpoint for agents | `sql/functions/docs.md#documentation-for-ai-agents-over-mcp`, and the MCP reference of the serenedb-docs skill |
-| OpenTelemetry ingest | `data_import_and_export/opentelemetry.md#receiving-otlp-over-http` |
+| OpenTelemetry ingest | `data_import_and_export/opentelemetry.md#receiving-otlp-over-http`, then the serenedb-observability skill |
+| Elasticsearch clients | `clients/elasticsearch-api.md#enabling-the-api` |
 | limits and memory | `configuration/limits.md`, `cookbook/performance/environment.md` |
+| backups, monitoring, upgrades | the serenedb-ops skill |
 
 ## 3. Settings
 
 - Read live values on the server: `SELECT current_setting('<name>')` or
   `SELECT name, value FROM duckdb_settings() WHERE name LIKE '%<part>%'`. The
-  configuration reference shows shell defaults: `integer_division` is `false`
-  there and `on` on a server.
-- Scope every change. A plain `SET` is GLOBAL for most options and changes
-  every session on the server; use `SET SESSION`, or `SET LOCAL` inside a
-  transaction. Ask before changing a global setting on a shared server.
+  configuration reference lists server defaults; `serened shell` keeps
+  DuckDB's.
+- Scope every change. A plain `SET` of an engine option such as
+  `default_null_order` or `preserve_insertion_order` is GLOBAL and changes
+  every session on the server. `sdb_` settings and `integer_division` stay in
+  the session. `threads` and `memory_limit` are global only. Write
+  `SET SESSION` (or `SET LOCAL` inside a transaction) and ask before changing
+  a global setting on a shared server. `sql/statements/set/index.md#scopes`
 - `SET hba = '...'` is superuser-only, persists and applies to new
   connections. `security/client_authentication.md`
 - Some PostgreSQL knobs are accepted and ignored: `statement_timeout` does not
-  cancel queries (use `max_execution_time`), and CONNECTION LIMIT is not
-  enforced. Check the setting's row before relying on it.
+  cancel queries (use `max_execution_time`, in milliseconds), and
+  `CONNECTION LIMIT` on a role is not enforced. Check the setting's row before
+  relying on it.
 
 ## 4. Verify
 
@@ -80,10 +89,9 @@ serened --version
 For the MCP endpoint, run the `tools/list` smoke check from the MCP reference
 of the serenedb-docs skill.
 
-## 5. Traps when copying from the docs
+## 5. Traps
 
-- Code samples on client pages can lack their `import` lines, which the docs
-  build drops. Add them back before running a sample.
-- GUI pages omit the database and the password rule for remote connections.
 - `serened psql` runs SQL in a client-side engine. Use real `psql` or a
   driver to see server behaviour.
+- On releases 26.09.2 and older, client pages carry the mistakes listed in the
+  errata of the serenedb-docs skill.

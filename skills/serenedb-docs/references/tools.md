@@ -61,3 +61,29 @@ The full reference is `clients/serened-shell.md#browsing-the-documentation`.
 
 It is built from the main branch, not from the user's release. Read what it
 finds through the local `read_doc`, which accepts its URLs.
+
+## Releases 26.09.2 and older
+
+These releases carry the docs on the server only: their `serened shell` has no
+`sdb_docs` and no `.docs`. The MCP endpoint serves three tools and SQL has four
+functions.
+
+| Want | MCP | SQL on the server |
+|---|---|---|
+| search | `search_docs(query, limit)` | `SELECT path, title, snippet FROM sdb_docs.search('<text>', 5)`; both arguments are required |
+| list a page's sections | `list_docs('<page.md>')` | `SELECT path, title FROM sdb_docs.sections('<page.md>')` |
+| read | `read_doc(path)` | `SELECT sdb_docs.read('<row path>')` |
+| resolve a name | none | `SELECT path, title FROM sdb_docs.reference('<name>')`, which matches titles equal to the name or starting with `name(` |
+| check SQL | none | `EXPLAIN <statement>` through psql |
+
+- Row paths spell out the heading chain:
+
+  ```text
+  sql/indexes/inverted/maintenance.md#Maintenance_&_Introspection#Background_intervals
+  ```
+
+  `read_doc` and `sdb_docs.read` take only these exact paths: a bare page
+  path, a heading slug or a URL returns nothing.
+- To open a path the skills cite with a heading slug, list the page's rows
+  first and read the row whose title matches the slug.
+- Their pages carry the mistakes listed under Older releases in errata.md.

@@ -4,7 +4,7 @@ description: >-
   Runs SQL against a SereneDB server for the user: connects with the right
   defaults, checks the statement first, runs it read-only unless asked to
   write, bounds the output and looks up errors in the SereneDB docs. Use it
-  when the user asks to query, inspect or change data in SereneDB, or to answer
+  when the user asks to query, inspect or change data in SereneDB or to answer
   a question from data stored there. Not for SQL over local files; see
   serenedb-files.
 license: Apache-2.0
@@ -22,6 +22,10 @@ Follow the steps in order.
   `127.0.0.1`, port `7890`, user `postgres`, database `postgres`.
 - Never put a password on the command line. Use `PGPASSWORD` from the user's
   environment or a `.pgpass` file.
+- Keep keys out of statements too. A server has no `getenv()`, so read a key
+  for `CREATE SECRET` with psql's `\getenv key_id AWS_ACCESS_KEY_ID` and write
+  `:'key_id'` in the statement.
+  `configuration/aws_credentials.md#keeping-keys-out-of-scripts`
 - Use real `psql` or a driver the project already has. Do not use
   `serened psql`: it runs statements in a client-side engine with different
   semantics.
@@ -76,10 +80,12 @@ SQL
 - **Writes.** Only when the user asked for them. Show the statements first and
   drop `READ ONLY`.
 - **Settings.** Keep any the query needs as `SET LOCAL` inside the
-  transaction. A plain `SET` is GLOBAL on a server and changes every session.
+  transaction. A plain `SET` of an engine option is GLOBAL on a server and
+  changes every session.
 - **Search after writes.** Rows written to a table with an inverted index are
-  not searchable until the next refresh. Run `VACUUM (REFRESH_TABLE) <table>`
-  before reading them back through search.
+  not searchable until the next refresh, and `count(*)` over the index still
+  counts deleted rows until then. Run `VACUUM (REFRESH_TABLE) <table>` before
+  reading them back through search.
 
 ## 6. Handle errors
 
@@ -89,6 +95,8 @@ SQL
   quoted when it was created.
 - **"current transaction is aborted"**: an earlier statement failed, and
   SereneDB has no savepoints. Start the transaction again.
+- **"canceling statement due to user request"** with no one cancelling: the
+  query hit `max_execution_time`. Narrow it or ask before raising the limit.
 - **"transaction is launched in read-only mode"**: the statement writes;
   confirm with the user before rerunning without `READ ONLY`.
 

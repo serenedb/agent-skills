@@ -1,17 +1,17 @@
 # Differences from PostgreSQL on a server
 
-Checked on a 26.09 server. Where a page is wrong, the serenedb-docs errata has
-the row.
+Checked on the serened build the skills target. Where a page is wrong, the
+serenedb-docs errata has the row.
 
 | Area | On SereneDB | Read |
 |---|---|---|
-| identifiers | unquoted names fold to lowercase; quoted names are case-sensitive on server tables | `compatibility/keywords_and_identifiers.md` (states the opposite) |
+| identifiers | unquoted names fold to lowercase; quoted names are case-sensitive on server tables | `compatibility/keywords_and_identifiers.md` |
 | integer division | `/` truncates; `//` also divides integers | `compatibility/core-sql-compatibility.md#integer-division-operator-` |
 | division by zero | integer `1/0` and `1 % 0` return NULL | not documented |
 | float division | returns `inf` or `nan` instead of an error | `compatibility/core-sql-compatibility.md#floating-point-arithmetic` |
 | NUMERIC | bare `NUMERIC` is `DECIMAL(18,3)`; division involving DECIMAL returns DOUBLE | `sql/data_types/numeric.md` |
 | VARCHAR(n), CHAR(n) | lengths are not enforced and CHAR is not padded; use a CHECK constraint | `sql/data_types/text.md` |
-| NULL order | `DESC` puts NULLs last | `sql/query_syntax/orderby/index.md` (claims PostgreSQL's order) |
+| NULL order | `DESC` puts NULLs last | `sql/query_syntax/orderby/index.md` |
 | comparisons | string literals cast to the other side: `1 = '1.1'` is true | `compatibility/sql_quirks.md` |
 | `IN` | `1 IN (0, NULL)` is NULL, `1 IN [0, NULL]` is false; `IN` on a string tests for a substring | `compatibility/sql_quirks.md` |
 | `regexp_matches` | returns a boolean; `regexp_match` returns the captures | `sql/functions/regular_expressions.md` |
@@ -26,5 +26,7 @@ the row.
 | TABLESAMPLE | a bare number means rows unless followed by `%`; sampling happens before WHERE | `sql/samples/index.md` |
 | `clock_timestamp()` | equals `now()`, the transaction time | not documented |
 | type names | `pg_typeof` returns PostgreSQL names, `typeof` DuckDB names | `sql/functions/utility.md` |
-| isolation | repeatable read by default; SERIALIZABLE is refused | `sql/statements/transactions.md` |
-| `SET` | plain `SET` is GLOBAL for most options; `SET LOCAL` and `SET SESSION` are scoped | `sql/statements/set/index.md#scopes` |
+| isolation | repeatable read by default; READ COMMITTED refreshes per statement until the first write; SERIALIZABLE is refused | `sql/statements/transactions.md#isolation-level` |
+| savepoints and cursors | no `SAVEPOINT`, `DECLARE ... CURSOR` or `FETCH`; `LISTEN` and `NOTIFY` are refused | `compatibility/core-sql-compatibility.md` |
+| `SET` | plain `SET` of an engine option is GLOBAL; `sdb_` settings and `integer_division` stay in the session; `threads` and `memory_limit` are global only | `sql/statements/set/index.md#scopes` |
+| timeouts | `statement_timeout` is accepted and ignored; `max_execution_time` (milliseconds) cancels | `configuration/overview.md` |

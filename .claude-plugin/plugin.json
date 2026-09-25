@@ -1,7 +1,7 @@
 {
   "name": "serenedb",
-  "version": "0.1.0",
-  "description": "Skills that teach coding agents to work with SereneDB: find and check the docs for the version you run, build search, load and index data, set up and connect, port SQL, run queries and inspect data files.",
+  "version": "0.2.0",
+  "description": "Skills that teach coding agents to work with SereneDB: find and check the docs for the version you run, build search, load and index data, set up and connect, port SQL, run queries, inspect data files, write application code, ingest telemetry and operate a server.",
   "author": {
     "name": "SereneDB",
     "url": "https://github.com/serenedb"
@@ -19,6 +19,9 @@
     "vector-search",
     "iceberg",
     "parquet",
-    "mcp"
+    "mcp",
+    "opentelemetry",
+    "sqlalchemy",
+    "elasticsearch"
   ]
 }

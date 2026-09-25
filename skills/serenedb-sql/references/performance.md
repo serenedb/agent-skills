@@ -16,6 +16,8 @@ library. Read it with these notes.
 | `cookbook/performance/profiling.md` | yes, but its sample output uses an older plan layout |
 | `cookbook/meta/explain.md` | yes |
 
-Before any `SET` a page recommends (`threads`, `memory_limit`,
-`preserve_insertion_order`), remember a plain `SET` is GLOBAL on a server. Use
-`SET SESSION` or `SET LOCAL`, and ask before changing a shared server.
+Before any `SET` a page recommends, check its scope on a server:
+`threads` and `memory_limit` are global only, and a plain `SET` of
+`preserve_insertion_order` changes every session. Use `SET SESSION` or
+`SET LOCAL` where the option allows it, and ask before changing a shared
+server. `sql/statements/set/index.md#scopes`

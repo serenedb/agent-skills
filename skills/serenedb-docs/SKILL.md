@@ -8,7 +8,7 @@ description: >-
   or query fails, or when someone asks whether SereneDB supports something.
   Not for plain PostgreSQL or DuckDB questions.
 license: Apache-2.0
-compatibility: Needs serened 26.09 or newer on PATH, a serened server with an ?api=mcp listener, or network access to api.serenedb.com.
+compatibility: The full docs tools need a serened release newer than 26.09.2, on PATH or as a server with an ?api=mcp listener; older releases fall back as references/tools.md describes. The hosted search needs network access to api.serenedb.com.
 ---
 
 # Working with the SereneDB docs
@@ -37,6 +37,11 @@ Use the first one available:
    questions, and as the only source before SereneDB is installed. Tell the
    user it may not match their version.
 
+Check the release before relying on the list above: when the MCP server lists
+only `search_docs`, `read_doc` and `list_docs`, or
+`SELECT count(*) FROM sdb_docs.objects` fails, the release is 26.09.2 or
+older. Follow the older-release recipe in references/tools.md.
+
 Never answer SereneDB syntax, function names, settings or defaults from memory.
 
 ## 2. Route by the shape of the question
@@ -44,7 +49,7 @@ Never answer SereneDB syntax, function names, settings or defaults from memory.
 | You have | Do |
 |---|---|
 | An exact name: function, statement, type, setting, tokenizer, dot command | `describe_object(name)`, or `SELECT kind, title, path FROM sdb_docs.object('<name>')` |
-| A setting | `describe_object` for what it does, then `SELECT current_setting('<name>')` on the server for the value. The configuration reference lists shell defaults, not server defaults. |
+| A setting | `describe_object` for what it does, then `SELECT current_setting('<name>')` on the server for the value in effect |
 | An error message | Paste the whole message into the local `search_docs`. |
 | A how-to question | Local `search_docs` and hosted `search_docs` with the same words. Take the top 3 of each, drop blog URLs, then read the candidates locally. |
 | "Does SereneDB have X" | `list_objects(kind)`, or `SELECT name, signature FROM sdb_docs.objects WHERE name ILIKE '%x%'`. `describe_object` also reports functions and settings the server has but the docs miss. |
@@ -69,9 +74,9 @@ alone reaches about 70 to 80%.
   `sql/functions/search/full-text.md`,
   `compatibility/core-sql-compatibility.md`, `sql/functions/metadata.md` and
   `sql/functions/geometry.md`.
-- Some examples rely on setup the page does not show, and some pages are wrong
-  today. Check references/errata.md before trusting a page you are about to
-  build on.
+- Some examples rely on setup the page does not show, and older releases ship
+  pages with known mistakes. references/errata.md lists both, and the gaps no
+  page covers yet.
 
 ## 4. Search syntax
 
@@ -110,7 +115,7 @@ alone reaches about 70 to 80%.
 
 ## References
 
-- references/tools.md: tool contracts, output limits, SQL and shell equivalents
-- references/errata.md: pages that are wrong today, and what is true instead
+- references/tools.md: tool contracts, output limits, SQL and shell equivalents, older releases
+- references/errata.md: gaps no page covers, and mistakes in older releases
 - references/reformulate.md: phrasings that miss, and the ones that land
 - references/mcp.md: enabling the MCP endpoint and registering it with an agent

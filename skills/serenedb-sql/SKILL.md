@@ -4,10 +4,11 @@ description: >-
   Writes, ports and tunes SQL for a SereneDB server: which PostgreSQL and
   DuckDB functions, types and statements exist, where their meaning differs
   from PostgreSQL, how transactions and SET scopes behave, how to introspect
-  sessions, settings and sizes, and how to read a plan when a query is slow.
+  sessions, settings and sizes and how to read a plan when a query is slow.
   Use it when porting PostgreSQL SQL, an ORM or migrations to SereneDB, when a
   function or statement is missing or behaves differently, or when a query is
-  slow or runs out of memory. Not for search features; see serenedb-search.
+  slow or runs out of memory. Not for search features (serenedb-search) or
+  driver and ORM code (serenedb-apps).
 license: Apache-2.0
 compatibility: Checking SQL needs a serened server; lookups also work through serened shell.
 ---
@@ -44,8 +45,7 @@ has the rest.
 
 - **Identifiers.** Unquoted names fold to lowercase. Quoted names are
   case-sensitive on server tables: after `CREATE TABLE MyTable`,
-  `FROM "MyTable"` fails. The identifiers page says the opposite.
-  `compatibility/keywords_and_identifiers.md`
+  `FROM "MyTable"` fails. `compatibility/keywords_and_identifiers.md`
 - **Integer arithmetic.** `/` on integers truncates, and `1/0` and `1 % 0`
   return NULL instead of raising an error.
   `compatibility/core-sql-compatibility.md#integer-division-operator-`
@@ -63,23 +63,26 @@ has the rest.
 
 ## 3. What does not parse
 
-SAVEPOINT, `SELECT ... FOR UPDATE`, `FETCH FIRST n ROWS ONLY` (use `LIMIT`),
-`GENERATED ... AS IDENTITY` (use a sequence default), CREATE DOMAIN,
-UNLOGGED tables, CREATE MATERIALIZED VIEW (use `CREATE TABLE ... AS`),
-CREATE EXTENSION, `CREATE INDEX CONCURRENTLY`, PL/pgSQL bodies and
-`EXPLAIN (ANALYZE, BUFFERS)`. SQL-language `CREATE FUNCTION` works.
-The compatibility page still says every PostgreSQL statement parses.
+SAVEPOINT, `DECLARE ... CURSOR` and `FETCH`, `SELECT ... FOR UPDATE`,
+`FETCH FIRST n ROWS ONLY` (use `LIMIT`), `GENERATED ... AS IDENTITY` (use a
+sequence default), CREATE DOMAIN, UNLOGGED tables, CREATE MATERIALIZED VIEW
+(use `CREATE TABLE ... AS`), CREATE EXTENSION, `CREATE INDEX CONCURRENTLY`,
+PL/pgSQL bodies and `EXPLAIN (ANALYZE, BUFFERS)`. SQL-language
+`CREATE FUNCTION` works. `LISTEN` and `NOTIFY` parse and answer that they are
+not supported. The list is on `compatibility/core-sql-compatibility.md`.
 
 ## 4. Transactions and settings
 
 - The default isolation is repeatable read; SERIALIZABLE is refused.
-  `sql/statements/transactions.md`
+  READ COMMITTED sees new commits per statement only until the transaction
+  first writes, then keeps that snapshot. `sql/statements/transactions.md#isolation-level`
 - One failed statement aborts the whole transaction, and without savepoints
-  nothing inside it can be kept.
-- A plain `SET` is GLOBAL for most options and changes every session on the
-  server. Use `SET LOCAL` inside a transaction, or `SET SESSION`.
-  `sql/statements/set/index.md#scopes` (its line that LOCAL is not implemented
-  is out of date).
+  nothing inside it can be kept. A later COMMIT rolls back.
+- A plain `SET` of an engine option (`default_null_order`,
+  `preserve_insertion_order`) is GLOBAL and changes every session on the
+  server; `sdb_` settings and `integer_division` stay in the session;
+  `threads` and `memory_limit` are global only. Use `SET LOCAL` inside a
+  transaction, or `SET SESSION`. `sql/statements/set/index.md#scopes`
 
 ## 5. Check before handing SQL over
 

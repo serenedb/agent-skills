@@ -21,14 +21,15 @@ covers loading them into a server.
 ## 1. Read a file
 
 Resolve the path first (`find "$PWD" -name '<file>' -not -path '*/.git/*'`).
-For local files, sandbox the session to the file's directory:
+For local files, sandbox the session to the file's directory: allow it, then
+switch on safe mode, which blocks every other path, the shell escapes and
+further configuration changes (`clients/serened-shell.md#safe-mode`):
 
 ```bash
 serened shell :memory: -csv <<'SQL'
-SET allowed_directories = ['<DIR>/'];
-SET enable_external_access = false;
 SET allow_persistent_secrets = false;
-SET lock_configuration = true;
+SET allowed_directories = ['<DIR>/'];
+.safe_mode
 CREATE TEMP MACRO read_any(file_name) AS TABLE
   WITH json_case AS (FROM read_json_auto(file_name)),
        csv_case AS (FROM read_csv(file_name)),
@@ -47,8 +48,11 @@ SQL
 ```
 
 - `allowed_directories` takes directories with a trailing slash;
-  `allowed_paths` takes exact files. `serened shell --safe` blocks file
-  access entirely, so it cannot read data files.
+  `allowed_paths` takes exact files. Set them before `.safe_mode`: the
+  `--safe` flag locks the configuration at start, so a session started with
+  it cannot read any data file.
+- Writes land only inside the allowed directories, so allow the output
+  directory too when converting.
 - A row count over CSV or JSON reads the whole file. For Parquet use metadata
   instead:
   `SELECT file_name, num_rows FROM parquet_file_metadata('<FILE or glob>')`.

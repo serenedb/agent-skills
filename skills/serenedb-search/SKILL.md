@@ -3,11 +3,13 @@ name: serenedb-search
 description: >-
   Builds and debugs search on SereneDB: inverted indexes, full-text queries
   with @@ and the ts_* functions, BM25 ranking, text search dictionaries,
-  facets with ts_dict_*, highlighting, vector kNN, hybrid and geo search, and
-  features like autocomplete, synonyms, fuzzy matching or did you mean. Use it
-  when adding search to a SereneDB table, porting Elasticsearch or PostgreSQL
-  full-text search (tsvector, ts_rank, GIN), or when a search query errors, is
-  slow or finds nothing.
+  facets with ts_dict_*, highlighting, vector kNN, hybrid and geo search,
+  features like autocomplete, synonyms, fuzzy matching or did you mean, and
+  the Elasticsearch-compatible HTTP API for existing Elasticsearch clients.
+  Use it when adding search to a SereneDB table, porting Elasticsearch or
+  PostgreSQL full-text search (tsvector, ts_rank, GIN), pointing
+  elasticsearch-py or other Elasticsearch clients at SereneDB or when a search
+  query errors, is slow or finds nothing.
 license: Apache-2.0
 compatibility: Checking plans needs a serened server; lookups also work through serened shell or the hosted docs search.
 ---
@@ -40,16 +42,36 @@ Run the hosted `search_docs` with the same words too and keep its
 references/features.md maps user intents to recipes, including the tasks no
 recipe covers yet.
 
+Every full-text setup has this shape; take the analyzer and its options from
+the docs:
+
+```sql
+CREATE TEXT SEARCH DICTIONARY <dict> AS split_text(case := 'lower') WITH (frequency, position, norm);
+CREATE INDEX <idx> ON <table> USING inverted (<key>, <col> <dict>, <col2> <dict>);
+VACUUM (REFRESH_TABLE) <table>;
+SELECT <key>, BM25(<idx>.tableoid) AS score
+FROM <idx>
+WHERE <col> @@ '<words>' OR <col2> @@ '<words>'
+ORDER BY score DESC LIMIT 10;
+```
+
+The dictionary takes an analyzer expression and flags, `AS <template>(...) WITH (...)`.
+The option list `(TEMPLATE = ..., ...)` of older releases fails since 26.09.2.
+`sql/statements/create_text_search_dictionary/index.md#the-analyzer-expression`
+
 ## 2. Rules that fail quietly or that the docs contradict
 
 Each rule names the page that owns it. Read that page before building on the
 rule.
 
 - **Query the index, not the table.** Write `FROM <index name>`. `@@`,
-  scorers, highlighting and `ts_dict_*` need it; vector kNN and search tables
-  are the exceptions. `sql/indexes/inverted/index.md#querying-an-inverted-index`
-- **New rows are invisible until the next refresh.** Deletes apply at once.
-  Run `VACUUM (REFRESH_TABLE) <table>` before judging results.
+  scorers, highlighting and `ts_dict_*` fail without it, and a vector kNN
+  against the base table answers from a full scan. Search tables are the
+  exception: they are their own index.
+  `sql/indexes/inverted/index.md#querying-an-inverted-index`
+- **New rows are invisible until the next refresh.** Deletes drop out of row
+  results at once, but `count(*)` over the index counts them until the
+  refresh. Run `VACUUM (REFRESH_TABLE) <table>` before judging results.
   `sql/indexes/inverted/maintenance.md#visibility-and-the-refresh-model`
 - **The dictionary's feature flags decide what works.** `frequency` for
   scoring, `position` for phrases, `offset` for stored highlight offsets,
@@ -71,11 +93,10 @@ rule.
   n-gram dictionary. `sql/functions/search/full-text.md#ts_likepattern`
 - **The vector operator must match the index metric:** `<->` l2, `<=>`
   cosine, `<#>` inner product, `<+>` l1. A mismatch still returns correct
-  distances, from a full scan.
+  distances, from a full scan of the index relation.
   `sql/functions/vector.md#operators-metrics-and-the-ivf-index`
 - **Indexes over views, files and Iceberg move only on `REINDEX INDEX`** or
   with `reindex_interval`. `sql/indexes/inverted/views.md#refreshing-the-index`
-  is current; the freshness sections that say DROP and CREATE are stale.
 - **One name, two meanings.** `<->`, `&&` and `ST_Intersects` mean different
   things for vectors, TSQUERY and geometry. Pick the `describe_object` entry
   by its path.
@@ -97,10 +118,14 @@ Run `check_sql` on the final query and read the plan (references/plan.md):
 - `IRESEARCH_SCAN` with `Index Filter` means the index serves the predicate.
   A `Column Filter` means it does not.
 - `Score:` names the scorer, `Top: k, optimized` confirms WAND pruning and
-  `TsDict:` shows aggregates served from the term dictionary.
+  `TsDict:` shows aggregates served from the term dictionary. A served vector
+  kNN shows the distance as `Score:` with a `Top: k` row.
 - A FILTER or PROJECTION that still holds `@@`, a `*_matches(` call,
   `ST_Distance_*` or a scorer means the index was not used. `check_sql` calls
   that Valid, and it fails at run time.
+- A `TOP_N` over a PROJECTION that computes a distance means the kNN reads
+  every row: the query names the base table or the operator does not match
+  the metric.
 
 When a query errors, look the message up in references/errors.md before
 searching.
