@@ -4,8 +4,9 @@
 
 | Marker | Meaning |
 |---|---|
-| `IRESEARCH_SCAN` with `Index: <name>` | the query reads an inverted index |
-| `Lookup: table` / `Lookup: search` | a table with an index, or a search table |
+| `IRESEARCH_SCAN` with `Index: <name>` | the query reads an inverted index by name |
+| `IRESEARCH_SCAN` with `Table: <name>` | the query reads a table; the rows below show what its index serves |
+| `Lookup: search` / `Lookup: view` | an index over a table, or over a view |
 | `Index Filter:` and a tree (`Term`, `Terms`, `Or`, `All`, `Vector Range`, ...) | the predicates the index serves |
 | `Column Filter:` | predicates checked row by row after the scan, not served by the index |
 | `Score: bm25(k1=1.2, b=0.75)` | the scorer the scan computes |
@@ -20,12 +21,12 @@ Signs the index was not used:
 - a FILTER or PROJECTION above a plain scan that still holds `@@`, a
   `*_matches(` call, `ST_Distance_*`, `ts_highlight` or a scorer;
 - a vector kNN planned as a `TOP_N` over a PROJECTION that computes the
-  distance: the query names the base table instead of the index, or its
-  operator does not match the index metric;
+  distance: its operator does not match the index metric, or the query
+  vector is not cast to the column's type;
 - a `Column Filter` holding the predicate you meant to index.
 
 Pruning (`Top: k, optimized`) needs all of these: `optimize_top_k` on the
-index, the same scorer and parameters in `ORDER BY ... DESC LIMIT k`, and a
+table (on the index for a view), the same scorer and parameters in `ORDER BY ... DESC LIMIT k`, and a
 filter that is one term or an OR of terms. See
 `sql/indexes/inverted/ranking.md#top-k-queries-and-wand-pruning`.
 

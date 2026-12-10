@@ -24,7 +24,7 @@ SELECT :'LAST_ERROR_MESSAGE' LIKE 'Scalar Function with name getenv does not exi
 -- probe: no-s3-credential-chain
 -- backs: skills/serenedb-data/SKILL.md, skills/serenedb-files/SKILL.md
 CREATE SECRET probe_chain (TYPE s3, PROVIDER credential_chain);
-SELECT :'LAST_ERROR_MESSAGE' LIKE 'Secret provider ''credential_chain'' for type ''s3'' does not exist%';
+SELECT :'LAST_ERROR_MESSAGE' LIKE 'Secret provider "credential_chain" for type "s3" does not exist%';
 -- expect:
 -- t
 
@@ -58,18 +58,21 @@ SELECT '{"a":{"b":1}}'::JSON -> 'a' ->> 'b', ('{"a":{"b":1}}'::JSON -> '$.a.b') 
 
 -- probe: export-database-and-search-indexes
 -- backs: skills/serenedb-ops/SKILL.md, skills/serenedb-data/SKILL.md
-CREATE TABLE plain (id INT PRIMARY KEY, emb FLOAT[3]);
-CREATE INDEX plain_idx ON plain USING inverted (id, emb ivf (metric = 'l2'));
-\set plain_dir :probe_tmp '/plain'
-\set plain_schema :probe_tmp '/plain/schema.sql'
-EXPORT DATABASE :'plain_dir';
-SELECT content LIKE '%(id, emb ivf)%' AND content NOT LIKE '%metric%' FROM read_text(:'plain_schema');
 CREATE TEXT SEARCH DICTIONARY probe_en AS split_text(case := 'lower') WITH (frequency);
-CREATE TABLE ex (id INT PRIMARY KEY, body TEXT);
-CREATE INDEX ex_idx ON ex USING inverted (id, body probe_en);
+CREATE TABLE ex (id INT PRIMARY KEY, body TEXT, emb FLOAT[3]);
+CREATE INDEX ex_idx ON ex USING inverted (id, body probe_en, emb hnsw (metric = 'cosine'));
+INSERT INTO ex VALUES (1, 'Hello world', [1, 0, 0]), (2, 'bye', [0, 1, 0]);
 \set export_dir :probe_tmp '/export'
+\set export_schema :probe_tmp '/export/schema.sql'
 EXPORT DATABASE :'export_dir';
-\echo :ERROR
+SELECT content LIKE '%CREATE TEXT SEARCH DICTIONARY public.probe_en%' AND content LIKE '%metric = ''cosine''%' FROM read_text(:'export_schema');
+DROP DATABASE IF EXISTS probe_import;
+CREATE DATABASE probe_import;
+\c probe_import
+IMPORT DATABASE :'export_dir';
+SELECT string_agg(id::text, ',') FROM ex_idx WHERE body @@ 'hello';
+\c postgres
+DROP DATABASE probe_import;
 -- expect:
 -- t
--- true
+-- 1

@@ -10,26 +10,13 @@ the call returned the right result.
 | parameters, `executemany`, `RETURNING`, `ON CONFLICT`, `conn.pipeline()`, auto-prepared statements | works |
 | `cursor.copy("COPY t FROM STDIN")` in text or binary, `COPY ... TO STDOUT` | works |
 | `cursor.stream(query)` | works |
-| `Decimal` parameter | fails: `TransactionContext::ActiveTransaction called without active transaction` (autocommit) or `cache lookup failed for type 1700` |
-| bare `%s` holding NULL before a binary parameter | fails: `Could not convert string '\0' to INT32`; in a transaction the error surfaces as `current transaction is aborted` |
-| `Jsonb(...)` parameter | fails; wrap documents in `Json(...)` |
-| list of floats compared with a `FLOAT[N]` column | fails: `No function matches ... '<->(FLOAT[3], DOUBLE[])'`; cast `%s::FLOAT[N]` |
-| nested `conn.transaction()` | fails: `SAVEPOINT` syntax error, reported as `OutOfOrderTransactionNesting` |
+| `Decimal` parameter, in text or binary format | works |
+| a VALUES column that mixes a NULL parameter with a number | fails: `unexpected field count in "D" message`, or with one column returns the numbers as text; cast each parameter, `%s::int` |
+| `Jsonb(...)` and `Json(...)` parameters | works |
+| list of floats compared with a `FLOAT[N]` column | works, but a kNN then skips the vector index; cast `%s::FLOAT[N]` |
+| nested `conn.transaction()` | fails: `SAVEPOINT` syntax error |
 | `conn.cursor(name=...)` | fails: syntax error at the cursor name |
 | `LISTEN` | fails: `LISTEN is not supported by SereneDB yet` |
-
-Decimal workaround:
-
-```python
-from decimal import Decimal
-from psycopg.adapt import Dumper
-
-class DecimalAsText(Dumper):
-    def dump(self, obj):
-        return str(obj).encode()
-
-conn.adapters.register_dumper(Decimal, DecimalAsText)
-```
 
 ## psycopg2
 
@@ -42,7 +29,7 @@ formats all work. Named cursors fail like psycopg 3's.
 |---|---|
 | `fetch`, `executemany`, `copy_records_to_table`, `Decimal` parameters | works |
 | `conn.cursor()` inside a transaction | works |
-| `$1::FLOAT[3]` or `$1::INT[2]` parameter | fails: `incorrect binary data format in bind parameter 1`; write `$1::FLOAT[]::FLOAT[3]` |
+| `$1::FLOAT[3]` or `$1::INT[2]` parameter | works |
 | nested `conn.transaction()` | fails: `SAVEPOINT` syntax error |
 
 ## node-postgres
@@ -57,9 +44,7 @@ Sends every parameter as text, so decimals, NULLs and vectors (as
 |---|---|
 | prepared statements, batches, `setArray`, `getArray`, `CopyManager.copyIn`, `setFetchSize` in a transaction | works |
 | `DatabaseMetaData.getTables`, `getColumns` | works |
-| `setBigDecimal` | fails like psycopg 3's `Decimal`; use `setString(i, v.toPlainString())` or `setObject(i, v, Types.OTHER)` |
 | `setSavepoint()` | fails: `SAVEPOINT` syntax error |
-| `DatabaseMetaData.getPrimaryKeys` | fails: `Unsupported catalog type when binding function` |
 | pgjdbc 42.5 batches | fail: `Can't change resolved type for param`; use 42.7 |
 
 ## SQLAlchemy 2.1
@@ -67,9 +52,9 @@ Sends every parameter as text, so decimals, NULLs and vectors (as
 | Call | psycopg2 dialect | psycopg dialect |
 |---|---|---|
 | connect | works | needs `use_native_hstore=False` |
-| `create_all()` | needs `checkfirst=False` | needs `checkfirst=False` |
-| ORM add, commit, relationships, `RETURNING` keys | works | single rows work; batched inserts with a NULL column fail |
-| `Numeric` column with `Decimal` | works | fails |
+| `create_all()` | works | works |
+| ORM add, commit, relationships, `RETURNING` keys | works | single rows work; batched inserts with a NULL column fail: `unexpected field count in "D" message` |
+| `Numeric` column with `Decimal` | works | works |
 | `insert().on_conflict_do_update()` | works | works |
-| `inspect()`, reflection, Alembic autogenerate | fails: `has_table` with `More than one row returned by a subquery used as an expression`, `get_columns` with `Scalar Function with name json_build_object does not exist!` | same |
-| `begin_nested()`, `with_for_update()`, `Identity()`, `JSONB`, `stream_results` | fail | fail |
+| `inspect()`: `has_table`, `get_columns`, `get_pk_constraint` | works | `get_columns` fails: `unexpected field count in "D" message` |
+| `begin_nested()`, `with_for_update()`, `Identity()`, `stream_results` | fail | fail |

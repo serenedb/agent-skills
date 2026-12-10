@@ -19,7 +19,7 @@
 
 ## The same through SQL
 
-These work from any SQL client connected to a server and in `serened shell`.
+These work from any SQL client connected to a server and in `serenedb shell`.
 
 | Want | SQL |
 |---|---|
@@ -42,8 +42,10 @@ The full reference is `sql/functions/docs.md`.
   `--all NAME`.
 - With `-c`, numbered menus are not interactive, so use the paths it prints.
 - A misspelled single name prints the closest names and exits with status 1.
-- `serened psql` answers `.docs` from the client binary's copy, which can
+- `serenedb psql` answers `.docs` from the client binary's copy, which can
   differ from the server's version.
+- Releases before 26.12.1 have no `serenedb` binary: run `serened shell` and
+  `serened psql`.
 - Avoid dumping whole kinds or directories (`.docs --kind setting`,
   `.docs --list sql/functions/`): they print tens of kilobytes. Filter with SQL
   instead.

@@ -12,13 +12,13 @@ under `cookbook/search/`. The shared setup most early recipes use is on
 | a range | `cookbook/search/range-queries.md` (strings); `cookbook/search/computed-values.md` and `cookbook/search/json-search.md` (numbers) | `sql/indexes/inverted/full-text-search.md#range-queries` |
 | case or accent insensitive, or strict | `cookbook/search/case-sensitivity-and-diacritics.md` | `sql/functions/search/tokenizers/normalize_tokens.md` |
 | prefix, suffix, infix or wildcard | `cookbook/search/wildcard-search.md` | `sql/functions/search/tokenizers/generate_wildcard_ngrams.md`, `sql/functions/search/tokenizers/generate_sparse_ngrams.md` |
-| phrases and proximity | `cookbook/search/phrase-and-proximity-search.md` | `sql/indexes/inverted/full-text-search.md#term-and-phrase-search` |
+| phrases and proximity | `cookbook/search/phrase-and-proximity-search.md` | `sql/indexes/inverted/full-text-search.md` |
 | run, runs and running; stopwords | `cookbook/search/stemming.md` | `sql/functions/search/tokenizers/stem_words.md`, `sql/functions/search/tokenizers/split_text.md#building-a-language-dictionary` |
 | synonyms | `cookbook/search/synonyms.md` | `sql/functions/search/tokenizers/expand_solr_synonyms.md` |
-| typo tolerance | `cookbook/search/fuzzy-search.md` | `sql/functions/search/full-text.md#ts_levenshteintext-distance-transpositions-prefix` |
+| typo tolerance | `cookbook/search/fuzzy-search.md` | `sql/functions/search/full-text.md#ts_levenshtein` |
 | did you mean | `cookbook/search/spell-correction.md` | `sql/functions/search/term-dictionary.md` |
-| autocomplete from a query log | `cookbook/search/autocomplete.md` | `sql/functions/search/term-dictionary.md#filtering-the-dictionary` |
-| at least N of M terms | `cookbook/search/terms-set.md` | `sql/functions/search/full-text.md#ts_anylist-min_match` |
+| autocomplete from a query log | `cookbook/search/autocomplete.md` | `sql/functions/search/term-dictionary.md` |
+| at least N of M terms | `cookbook/search/terms-set.md` | `sql/functions/search/full-text.md#ts_any` |
 | one input that searches every field | `cookbook/search/one-search-box.md` | `sql/indexes/inverted/modeling.md#generated-columns` |
 
 ## Relevance and result shaping
@@ -38,8 +38,8 @@ under `cookbook/search/`. The shared setup most early recipes use is on
 
 | The user wants | Recipe | Then read |
 |---|---|---|
-| facet counts, drill-down, distinct values | `cookbook/search/faceted-search.md` | `sql/functions/search/term-dictionary.md#standard-sql-served-from-the-dictionary` |
-| tag cloud or trending words | `cookbook/search/tag-cloud.md` | `sql/functions/search/term-dictionary.md#consistency-under-writes` |
+| facet counts, drill-down, distinct values | `cookbook/search/faceted-search.md` | `sql/functions/search/term-dictionary.md` |
+| tag cloud or trending words | `cookbook/search/tag-cloud.md` | `sql/functions/search/term-dictionary.md#consistency` |
 | terms over-represented in a subset | `cookbook/search/significant-terms.md` | `sql/functions/search/term-dictionary.md` |
 | hit count plus distinct count | `cookbook/search/result-cardinality.md` | |
 | join matches to other tables and roll up | `cookbook/search/search-with-joins.md` | `sql/indexes/inverted/migrating-from-elasticsearch.md#aggregations` |
@@ -62,8 +62,8 @@ under `cookbook/search/`. The shared setup most early recipes use is on
 
 | The user wants | Read |
 |---|---|
-| new rows to show up | `sql/indexes/inverted/maintenance.md#visibility-and-the-refresh-model` |
-| raw search-box input with AND, phrases and exclusion | `sql/functions/search/full-text.md#websearch_to_tsquerytext` |
+| new rows to show up | `sql/indexes/inverted/maintenance.md#visibility` |
+| raw search-box input with AND, phrases and exclusion | `sql/functions/search/full-text.md#websearch_to_tsquery` |
 | boolean composition | `sql/indexes/inverted/full-text-search.md#boolean-composition` |
 | type-ahead over the words of documents | `sql/functions/search/tokenizers/generate_ngrams.md` |
 | fast top k | `sql/indexes/inverted/ranking.md#top-k-queries-and-wand-pruning` |

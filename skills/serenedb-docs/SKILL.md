@@ -3,19 +3,19 @@ name: serenedb-docs
 description: >-
   Finds, reads and checks SereneDB documentation for the version the user
   runs, through the docs built into serened (MCP tools, sdb_docs SQL and .docs
-  in serened shell) and the hosted SereneDB docs search. Use it before writing
+  in serenedb shell) and the hosted SereneDB docs search. Use it before writing
   or reviewing SereneDB SQL, settings or setup steps, when a serened command
   or query fails, or when someone asks whether SereneDB supports something.
   Not for plain PostgreSQL or DuckDB questions.
 license: Apache-2.0
-compatibility: The full docs tools need a serened release newer than 26.09.2, on PATH or as a server with an ?api=mcp listener; older releases fall back as references/tools.md describes. The hosted search needs network access to api.serenedb.com.
+compatibility: The full docs tools need a SereneDB release newer than 26.09.2, with serenedb on PATH or a server with an ?api=mcp listener; older releases fall back as references/tools.md describes. The hosted search needs network access to api.serenedb.com.
 ---
 
 # Working with the SereneDB docs
 
 SereneDB speaks the PostgreSQL protocol and much of its SQL, adds DuckDB-style
 SQL and search features of its own, and differs from both in ways that fail
-quietly. Its documentation ships inside the `serened` binary for the exact
+quietly. Its documentation ships inside the `serenedb` binary for the exact
 version the user runs. Look things up there, check the answer on a server and
 cite the paths you used.
 
@@ -27,10 +27,12 @@ Use the first one available:
    `list_objects`, `describe_object` and `check_sql`. Same version as the
    server, and the only backend that can check SQL. To enable them see
    references/mcp.md.
-2. **`serened shell --safe`**, when there is a binary but no server. It reads
+2. **`serenedb shell --safe`**, when there is a binary but no server. It reads
    the same docs offline:
-   `serened shell --safe -c "SELECT path, title FROM sdb_docs.search('<question>', 5)"`
-   and `serened shell --safe -c ".docs <name or path>"`.
+   `serenedb shell --safe -csv -c "SELECT path, title FROM sdb_docs.search('<question>', 5)"`
+   and `serenedb shell --safe -csv -c ".docs <name or path>"`. Without `-csv`
+   an agent session also prints `Failed to execute query "SET errors_as_json = true"`,
+   which is harmless.
 3. **The hosted docs MCP** at `https://api.serenedb.com/mcp`, with tools
    `search_docs` and `read_section`. Semantic search over the published site,
    built from the main branch, blog posts included. Use it for recall on how-to
@@ -71,9 +73,10 @@ alone reaches about 70 to 80%.
   sections. Read the section you need instead. Today that applies to
   `configuration/overview.md`, `sql/functions/list.md`,
   `sql/functions/text.md`, `sql/functions/aggregates/index.md`,
-  `sql/functions/search/full-text.md`,
-  `compatibility/core-sql-compatibility.md`, `sql/functions/metadata.md` and
-  `sql/functions/geometry.md`.
+  `sql/functions/search/full-text.md`, `sql/functions/search/scoring.md`,
+  `compatibility/core-sql-compatibility.md`, `sql/functions/metadata.md`,
+  `sql/functions/geometry.md`, `sql/functions/utility.md` and
+  `sql/statements/copy/index.md`.
 - Some examples rely on setup the page does not show, and older releases ship
   pages with known mistakes. references/errata.md lists both, and the gaps no
   page covers yet.
@@ -91,14 +94,13 @@ alone reaches about 70 to 80%.
 
 ## 5. Where SQL runs
 
-- Only a server runs SereneDB SQL: psql, a driver or MCP `check_sql`.
-- `serened shell` is a local engine with DuckDB defaults and the docs built in.
-  It has no search functions, no `sdb_*` names and different semantics: `7/2`
-  is 3.5 there and 3 on the server. Use it for docs and data files, never to
-  validate server SQL.
-- `serened psql` runs statements in a client-side engine attached to the
-  server, so its results and EXPLAIN plans (`POSTGRES_SCAN`) are the client's.
-  Never validate server SQL through it.
+- Validate server SQL on a server: psql, a driver or MCP `check_sql`.
+- `serenedb shell` is a local engine with the server's SQL dialect and the
+  docs built in. Roles, privileges, jobs and server settings need a server.
+  Use it for docs and data files. `clients/serened-shell.md#sql-dialect`
+- `serenedb psql` runs statements in a client-side engine attached to the
+  server, so its results and EXPLAIN plans (`POSTGRES_SCAN`) are the client's,
+  and `@@` fails there. Never validate server SQL through it.
 
 ## 6. Check before handing SQL over
 

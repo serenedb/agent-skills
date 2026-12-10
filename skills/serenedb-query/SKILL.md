@@ -27,7 +27,7 @@ Follow the steps in order.
   `:'key_id'` in the statement.
   `configuration/aws_credentials.md#keeping-keys-out-of-scripts`
 - Use real `psql` or a driver the project already has. Do not use
-  `serened psql`: it runs statements in a client-side engine with different
+  `serenedb psql`: it runs statements in a client-side engine with different
   semantics.
 
 ```bash
@@ -35,8 +35,8 @@ psql -X -h 127.0.0.1 -p 7890 -U postgres -d postgres -Atc 'select version()'
 ```
 
 On "connection refused", check the port (7890, not 5432). On "password
-authentication failed", check the user (`-U postgres`). The serenedb-setup
-skill covers both.
+authentication failed" or "no password supplied", check the user
+(`-U postgres`). The serenedb-setup skill covers both.
 
 ## 2. Write the SQL
 
@@ -82,10 +82,6 @@ SQL
 - **Settings.** Keep any the query needs as `SET LOCAL` inside the
   transaction. A plain `SET` of an engine option is GLOBAL on a server and
   changes every session.
-- **Search after writes.** Rows written to a table with an inverted index are
-  not searchable until the next refresh, and `count(*)` over the index still
-  counts deleted rows until then. Run `VACUUM (REFRESH_TABLE) <table>` before
-  reading them back through search.
 
 ## 6. Handle errors
 
@@ -95,8 +91,8 @@ SQL
   quoted when it was created.
 - **"current transaction is aborted"**: an earlier statement failed, and
   SereneDB has no savepoints. Start the transaction again.
-- **"canceling statement due to user request"** with no one cancelling: the
-  query hit `max_execution_time`. Narrow it or ask before raising the limit.
+- **"canceling statement due to statement timeout"**: the query hit
+  `max_execution_time`. Narrow it or ask before raising the limit.
 - **"transaction is launched in read-only mode"**: the statement writes;
   confirm with the user before rerunning without `READ ONLY`.
 

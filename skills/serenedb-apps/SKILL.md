@@ -10,7 +10,7 @@ description: >-
   parameters or when building search or RAG features in code. Not for ad hoc
   SQL (serenedb-query) or SQL semantics (serenedb-sql).
 license: Apache-2.0
-compatibility: Checked against the serened build the skills target with psycopg 3.3, psycopg2 2.9, asyncpg 0.31, node-postgres 8, pgjdbc 42.7 and SQLAlchemy 2.1; needs a reachable serened server to verify.
+compatibility: Checked against the serened build the skills target with psycopg 3.3, psycopg2 2.9, asyncpg 0.32, node-postgres 8, pgjdbc 42.7 and SQLAlchemy 2.1; needs a reachable serened server to verify.
 ---
 
 # Application code on SereneDB
@@ -51,8 +51,9 @@ These fail loudly, so design around them rather than catching the error.
   `cursor(name=...)`, SQLAlchemy `stream_results`. Use psycopg 3
   `cursor.stream()`, asyncpg `conn.cursor()` inside a transaction, JDBC
   `setFetchSize` or keyset pages. `compatibility/core-sql-compatibility.md`
-- **No `LISTEN`, `NOTIFY`, `SELECT ... FOR UPDATE`, identity columns or
-  `jsonb`.** Use sequences for keys and `JSON` for documents.
+- **No `LISTEN`, `NOTIFY`, `SELECT ... FOR UPDATE` or identity columns.** Use
+  sequences for keys. `jsonb` columns are stored as `JSON`, and the `jsonb_*`
+  functions do not exist.
 - **One failed statement aborts the transaction**, and a later COMMIT rolls
   it back. Retry the whole unit.
 
@@ -61,20 +62,12 @@ These fail loudly, so design around them rather than catching the error.
 Checked on the targeted build; each has a workaround. references/drivers.md
 has the per-driver matrix and the exact messages.
 
-- **Decimal parameters fail.** A `Decimal` or `BigDecimal` sent with the
-  `numeric` type answers `TransactionContext::ActiveTransaction called without active transaction`
-  or `cache lookup failed for type 1700`. Send the value as text: in psycopg 3
-  register a dumper that returns `str(value)`, in JDBC use
-  `setString(i, value.toPlainString())`. psycopg2, asyncpg and node-postgres
-  work unchanged.
-- **Give every parameter a type.** In psycopg 3, a parameter the server cannot
-  type (a bare `%s` holding NULL in a select list or VALUES row) makes it
-  misread the binary parameters after it:
-  `Could not convert string '\0' to INT32`. Cast it (`%s::text`) or use it
-  where a column fixes its type.
-- **Vectors.** Drivers send a list of floats as `DOUBLE[]`. Cast to the column
-  type: `%s::FLOAT[768]`. asyncpg cannot send a fixed-size array, so write
-  `$1::FLOAT[]::FLOAT[768]`.
+- **Give every parameter a type.** In psycopg 3, a VALUES column that mixes a
+  NULL parameter with a number fails with `unexpected field count in "D" message`
+  or comes back as text. Cast each parameter (`%s::int`).
+- **Vectors.** Drivers send a list of floats as `DOUBLE[]`, and a kNN against
+  it skips the vector index and scans every row. Cast to the column type:
+  `%s::FLOAT[768]`.
 - **Nested values.** A STRUCT arrives as a PostgreSQL record: a tuple of
   strings in psycopg, a string in node-postgres. Select `to_json(col)` when
   the app wants a dict. Lists arrive as native arrays.
@@ -84,15 +77,11 @@ has the per-driver matrix and the exact messages.
 ## 4. ORMs
 
 - **SQLAlchemy.** Use the `postgresql+psycopg2` dialect. The `psycopg` (3)
-  dialect needs `use_native_hstore=False` to connect at all and then hits the
-  decimal and untyped parameter traps.
-  - `metadata.create_all()` needs `checkfirst=False`: its table lookup fails
-    with `More than one row returned by a subquery`. Reflection
-    (`inspect()`, `autoload_with`) fails too, on the same lookup or on the
-    missing `json_build_object`, so Alembic autogenerate cannot work: write
-    migrations by hand.
+  dialect needs `use_native_hstore=False` to connect at all. Then batched
+  inserts with a NULL column and `inspect()` fail on it with
+  `unexpected field count in "D" message`.
   - Plain models, relationships, `RETURNING` primary keys, batched inserts and
-    `on_conflict_do_update` work.
+    `on_conflict_do_update` work. So do `create_all()` and reflection.
 - **Other ORMs** were not checked. Before adopting one, run section 6 through
   it and check its savepoint and cursor use against section 2.
 
@@ -101,16 +90,13 @@ has the per-driver matrix and the exact messages.
 - Build the index and the query in SQL first with the serenedb-search skill,
   then parameterize the user input: `WHERE body @@ plainto_tsquery(%s)` or
   `websearch_to_tsquery(%s)` for search boxes.
-- Rows written by the app are searchable after the next refresh. Tests and
-  read-after-write paths call `VACUUM (REFRESH_TABLE) <table>`.
-  `sql/indexes/inverted/maintenance.md#visibility-and-the-refresh-model`
 - `langchain-serenedb` wraps the same features as a LangChain vector store:
   `clients/langchain-serenedb/engine.md`,
   `clients/langchain-serenedb/vector-store.md`,
   `clients/langchain-serenedb/hybrid-search.md`,
   `clients/langchain-serenedb/filtering.md`,
-  `clients/langchain-serenedb/faq.md`. Releases up to 26.9.3 break against
-  current servers; see the errata of the serenedb-docs skill.
+  `clients/langchain-serenedb/faq.md`. Use the release that matches the
+  server's; see the errata of the serenedb-docs skill.
 
 ## 6. Verify in the app's own driver
 

@@ -40,15 +40,15 @@ def literal(text):
 
 
 class Docs:
-    def __init__(self, serened):
-        self.serened = serened
+    def __init__(self, serenedb):
+        self.serenedb = serenedb
         self.rows = self.query("SELECT path, title, depth FROM sdb_docs.docs")
 
     def query(self, sql):
-        result = subprocess.run([self.serened, "shell", "--safe", "-csv", "-c", sql],
+        result = subprocess.run([self.serenedb, "shell", "--safe", "-csv", "-c", sql],
                                 capture_output=True, text=True)
         if result.returncode != 0:
-            raise SystemExit(f"serened shell failed: {result.stderr.strip() or result.stdout.strip()}")
+            raise SystemExit(f"serenedb shell failed: {result.stderr.strip() or result.stdout.strip()}")
         return list(csv.DictReader(io.StringIO(result.stdout)))
 
     def page_rows(self, page):
@@ -61,7 +61,8 @@ class Docs:
         if anchor is None:
             return True
         wanted = anchor.lower()
-        return any(slug(r["title"]) == wanted or r["title"].lower() == wanted
+        return any(slug(r["title"]).startswith(wanted) or r["title"].lower() == wanted
+                   or r["title"].lower().startswith(wanted + "(")
                    for r in rows if r["path"].startswith(page + "#"))
 
     def page_text(self, page):
@@ -175,12 +176,12 @@ def check_lookups(docs, problems, name, threshold):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Check the skills against the docs built into serened.")
-    parser.add_argument("--serened", default=os.environ.get("SERENED") or shutil.which("serened") or "serened")
+    parser = argparse.ArgumentParser(description="Check the skills against the docs built into serenedb.")
+    parser.add_argument("--serenedb", default=os.environ.get("SERENEDB") or shutil.which("serenedb") or "serenedb")
     parser.add_argument("--verbose", action="store_true", help="also list lookups that miss above the threshold")
     args = parser.parse_args()
 
-    docs = Docs(args.serened)
+    docs = Docs(args.serenedb)
     problems = []
     refs = check_references(docs, problems)
     errata = check_errata(docs, problems)

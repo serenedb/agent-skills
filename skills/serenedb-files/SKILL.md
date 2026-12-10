@@ -2,18 +2,18 @@
 name: serenedb-files
 description: >-
   Inspects, profiles and converts local and remote data files with the engine
-  built into serened, to prepare loads into SereneDB or indexing in place:
+  built into serenedb, to prepare loads into SereneDB or indexing in place:
   CSV, JSON, Parquet and Avro files on disk, S3, GCS, Azure or HTTP. Use it
   when the user asks what is in a data file or bucket, wants a file profiled or
   converted before loading it, or wants to query files without a server. Not
   for SQL on a SereneDB server; see serenedb-query.
 license: Apache-2.0
-compatibility: Needs the serened binary on PATH; no server required.
+compatibility: Needs the serenedb binary on PATH; no server required.
 ---
 
 # Inspecting and converting data files
 
-`serened shell` runs a local engine with DuckDB's file readers, so it can read
+`serenedb shell` runs a local engine with DuckDB's file readers, so it can read
 and write files without a server. Paths here are local to the machine running
 the shell; a server reads files on its own host. The serenedb-data skill
 covers loading them into a server.
@@ -26,11 +26,11 @@ switch on safe mode, which blocks every other path, the shell escapes and
 further configuration changes (`clients/serened-shell.md#safe-mode`):
 
 ```bash
-serened shell :memory: -csv <<'SQL'
+serenedb shell :memory: -csv <<'SQL'
 SET allow_persistent_secrets = false;
 SET allowed_directories = ['<DIR>/'];
 .safe_mode
-CREATE TEMP MACRO read_any(file_name) AS TABLE
+CREATE MACRO read_any(file_name) AS TABLE
   WITH json_case AS (FROM read_json_auto(file_name)),
        csv_case AS (FROM read_csv(file_name)),
        parquet_case AS (FROM read_parquet(file_name)),
@@ -62,7 +62,7 @@ SQL
 ## 2. Convert a file
 
 ```bash
-serened shell :memory: -c "COPY (FROM '<INPUT>') TO '<OUTPUT>' (<FORMAT CLAUSE>)"
+serenedb shell :memory: -c "COPY (FROM '<INPUT>') TO '<OUTPUT>' (<FORMAT CLAUSE>)"
 ```
 
 | Output | Clause |

@@ -8,20 +8,19 @@
   `emb hnsw (metric = '...')` inside `USING inverted`; a bare `ivf` is an
   error. `sql/indexes/inverted/vector-search.md#creating-a-vector-index`,
   `sql/indexes/inverted/vector-search.md#hnsw`
-- **Query the index relation.** `SELECT ... FROM <index> ORDER BY emb <-> q LIMIT k`.
-  The same query on the base table returns exact results from a full scan.
+- **Query skeleton.** `SELECT ... FROM <index or table> ORDER BY emb <-> q LIMIT k`.
+  Both use the index and return approximate neighbours, whatever the pages
+  say about the base table. `SET sdb_ann_force_exact = true` for exact ones.
 - **Operator.** Match it to the metric: `<->` l2, `<=>` cosine, `<#>` inner
-  product, `<+>` l1. DuckDB's `array_distance` family does not use the index.
-  `sql/functions/vector.md#operators-metrics-and-the-ivf-index`
+  product, `<+>` l1. `sql/functions/vector.md#choosing-a-metric`
 - **Quantization is on by default.** `l2`, `ip` and `cosine` indexes store
   `sq8` codes unless `quant` says otherwise; read the section before choosing
   another. `sql/indexes/inverted/vector-search.md#quantization`
-- **Settings.** `sdb_ivf_search_nprobe`, `sdb_rerank_factor` and
+- **Settings.** `sdb_ivf_search_nprobe`, `sdb_ann_rescore_width` and
   `sdb_hnsw_ef_search` are on `sql/indexes/inverted/maintenance.md#session-settings`.
-  On an HNSW index with `quant = 'none'`, `sdb_hnsw_ef_search` (64 by
-  default) also caps the rows a query returns, so raise it above the `LIMIT`.
-- **Parameters from drivers.** A client list of floats arrives as `DOUBLE[]`:
-  cast it, `$1::FLOAT[768]`. The serenedb-apps skill has the driver details.
+- **Parameters from drivers.** A client list of floats arrives as `DOUBLE[]`,
+  and the kNN then skips the index and scans every row. Cast it,
+  `$1::FLOAT[768]`. The serenedb-apps skill has the driver details.
 - **Embeddings.** `ai_embed()` returns `FLOAT[]`; cast it to the column's
   `FLOAT[N]`, and use the same model for documents and queries.
   `sql/functions/ai.md`

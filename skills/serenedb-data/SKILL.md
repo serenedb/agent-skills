@@ -9,7 +9,7 @@ description: >-
   COPY fail. Not for search queries themselves (serenedb-search) or telemetry
   ingest (serenedb-observability).
 license: Apache-2.0
-compatibility: Server features (CREATE SERVER, secrets on the server) need a running serened; file reads also work in serened shell.
+compatibility: Server features (CREATE SERVER, secrets on the server) need a running serened; file reads also work in serenedb shell.
 ---
 
 # Data in and around SereneDB
@@ -27,9 +27,8 @@ to watch.
   A file on the user's machine goes through `COPY ... FROM STDIN`: psql
   `\copy` or the driver's copy API. `COPY FROM STDIN` takes text, CSV and
   binary, not Parquet. `data_import_and_export/overview.md`
-- **The shell reads locally.** `serened shell` reads files on the local
-  machine, with DuckDB defaults. The serenedb-files skill covers inspecting and
-  converting there.
+- **The shell reads locally.** `serenedb shell` reads files on the local
+  machine. The serenedb-files skill covers inspecting and converting there.
 
 ## 2. Routes
 
@@ -50,7 +49,7 @@ to watch.
 | PostgreSQL or ClickHouse | `sql/statements/create_server/index.md`, then `sql/statements/attach/postgres.md` for session-only use |
 | bulk load | `data_import_and_export/overview.md`, `data_import_and_export/insert.md`, `sql/statements/copy/index.md#copy--from` |
 | upserts | `sql/statements/insert/index.md`, `sql/statements/merge_into/index.md` |
-| export tables | `sql/statements/copy/index.md#copy--to-options` per table; `EXPORT DATABASE` fails or loses index definitions on search databases, so backups follow the serenedb-ops skill |
+| export tables | `sql/statements/copy/index.md#copy--to-options` per table, `sql/statements/export_and_import_database/index.md` for a database; backups follow the serenedb-ops skill |
 | OpenTelemetry | `data_import_and_export/opentelemetry.md`, then the serenedb-observability skill |
 | index data where it lives | `sql/indexes/inverted/external-data.md`, `sql/indexes/inverted/views.md#refreshing-the-index`, then the serenedb-search skill |
 
@@ -65,10 +64,10 @@ to watch.
   or a public bucket. Azure's `credential_chain` works.
   `configuration/aws_credentials.md`
 - **A server has no `getenv()`.** Keep keys out of the statement with psql's
-  `\getenv` and `:'var'`; `getenv()` works only in `serened shell`.
+  `\getenv` and `:'var'`; `getenv()` works only in `serenedb shell`.
   `configuration/aws_credentials.md#keeping-keys-out-of-scripts`
-- **Persistent secrets are stored unencrypted** in the server's
-  `<datadir>/secrets`. `sdb_secrets()` lists them redacted. Debug which secret
+- **Persistent secrets are stored unencrypted** in the server directory.
+  `sdb_secrets()` lists them redacted. Debug which secret
   a path uses with `which_secret(path, type)`.
   `configuration/secrets_manager.md#persistent-secrets`
 - **Iceberg has two credential planes.** The catalog authenticates on
@@ -78,16 +77,14 @@ to watch.
   only. `configuration/iceberg_authentication.md`
 - **`ATTACH` is session-only**, keeps its credentials in the connection string
   and has no access control. `CREATE SERVER` persists, replays at boot and is
-  checked with `USAGE`. It has no ALTER, so change options with DROP and
-  CREATE, and every OPTIONS value is a quoted string (`port '9000'`).
+  checked with `USAGE`. Its ALTER only changes the owner, so change options
+  with DROP and CREATE, and every OPTIONS value is a quoted string
+  (`port '9000'`).
   `sql/statements/create_server/index.md`
 - **`COPY ... TO` a CSV file writes no header on a server** unless you pass
   `HEADER`. `sql/statements/copy/index.md#copy--to-options`
 - **JSON `->` is not JSONPath on the server.** Use `json_extract(j, '$.a.b')`
   for paths. `data_import_and_export/json/json_functions.md`
-- **Search-backed tables have a fixed schema.** No ADD, DROP or ALTER COLUMN,
-  so apply a custom OTel schema before the first start.
-  `data_import_and_export/opentelemetry.md#schema-evolution`
 
 ## 4. Index data in place
 
@@ -109,4 +106,4 @@ documented on `sql/indexes/inverted/views.md#refreshing-the-index`.
 - A secret: `SELECT * FROM which_secret('<path>', 's3')`.
 - A server connection: query one table through it; `CREATE SERVER` itself
   fails when the remote is unreachable.
-- A load: compare `count(*)` with the source, and refresh before searching.
+- A load: compare `count(*)` with the source.

@@ -123,7 +123,7 @@ def run_python_probes(args, problems, verbose):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     context = module.Context(host=args.host, port=args.port, user=args.user, password=args.password,
-                             http=args.http, otel=args.otel, es=args.es, serened=args.serened)
+                             http=args.http, otel=args.otel, es=args.es, serenedb=args.serenedb)
     passed = total = 0
     for name, fn, backs in module.PROBES:
         if args.only and not fnmatch.fnmatch(name, args.only):
@@ -158,8 +158,8 @@ def main():
     parser.add_argument("--http", help="base URL of an ?api=mcp endpoint, such as http://127.0.0.1:8080")
     parser.add_argument("--otel", help="base URL of an ?api=otel endpoint, such as http://127.0.0.1:4318")
     parser.add_argument("--es", help="base URL of an ?api=es endpoint, such as http://127.0.0.1:9200")
-    parser.add_argument("--serened", default=os.environ.get("SERENED") or shutil.which("serened"),
-                        help="serened binary for the shell probes")
+    parser.add_argument("--serenedb", default=os.environ.get("SERENEDB") or shutil.which("serenedb"),
+                        help="serenedb binary for the shell probes")
     parser.add_argument("--psql", default=shutil.which("psql") or "psql")
     parser.add_argument("--only", help="run only probes whose name matches this glob")
     parser.add_argument("--verbose", action="store_true")

@@ -36,7 +36,7 @@ GRANT
 ALTER ROLE
 sdb_ivf_search_nprobe
 sdb_hnsw_ef_search
-sdb_rerank_factor
+sdb_ann_rescore_width
 integer_division
 current_setting
 pg_typeof

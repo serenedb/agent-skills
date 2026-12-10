@@ -4,22 +4,24 @@
 
 -- probe: integer-division
 -- backs: skills/serenedb-sql/SKILL.md, skills/serenedb-sql/references/semantics.md
-SELECT 7/2, 1/0 IS NULL, 1 % 0 IS NULL, 7 // 2;
+SELECT 7/2, 7 // 2;
+SELECT 1 % 0;
+SELECT :'LAST_ERROR_SQLSTATE';
+SELECT TRY(1/0) IS NULL;
 -- expect:
--- 3|t|t|3
-
--- probe: float-division-by-zero
+-- 3|3
+-- 22012
+-- t
+-- probe: float-overflow
 -- backs: skills/serenedb-sql/references/semantics.md
-SELECT 1.0::DOUBLE / 0, 0.0::DOUBLE / 0;
+SELECT 1e308::DOUBLE * 10;
 -- expect:
--- Infinity|NaN
-
+-- Infinity
 -- probe: bare-numeric
 -- backs: skills/serenedb-sql/SKILL.md, skills/serenedb-sql/references/semantics.md
 SELECT pg_typeof(1::NUMERIC), typeof(1::NUMERIC);
 -- expect:
--- numeric|DECIMAL(18,3)
-
+-- numeric|DECIMAL(38,10)
 -- probe: varchar-length-not-enforced
 -- backs: skills/serenedb-sql/SKILL.md, skills/serenedb-sql/references/semantics.md
 CREATE TABLE v (s VARCHAR(2));
@@ -52,13 +54,6 @@ SELECT 1 IN (0, NULL), 1 IN [0, NULL];
 SELECT regexp_matches('abc', 'b'), regexp_extract('abc', 'x') = '', format('%s-%s', 1, 'a');
 -- expect:
 -- t|t|1-a
-
--- probe: no-to-char
--- backs: skills/serenedb-sql/references/semantics.md
-SELECT to_char(now(), 'YYYY');
-SELECT :'LAST_ERROR_MESSAGE' LIKE 'Scalar Function with name to_char does not exist%';
--- expect:
--- t
 
 -- probe: series-and-range
 -- backs: skills/serenedb-sql/references/semantics.md
@@ -101,7 +96,7 @@ SELECT :'LAST_ERROR_MESSAGE';
 -- repeatable read
 -- transaction isolation level "serializable" is not supported
 
--- probe: read-committed-until-first-write
+-- probe: read-committed-until-first-ddl
 -- backs: skills/serenedb-sql/SKILL.md, skills/serenedb-sql/references/semantics.md
 CREATE TABLE rc (x INT);
 BEGIN ISOLATION LEVEL READ COMMITTED;
@@ -111,14 +106,17 @@ SELECT count(*) FROM rc;
 INSERT INTO rc VALUES (100);
 \! psql -X -q -c "INSERT INTO rc VALUES (2)" >/dev/null
 SELECT count(*) FROM rc;
+CREATE TABLE rc_ddl (y INT);
+\! psql -X -q -c "INSERT INTO rc VALUES (3)" >/dev/null
+SELECT count(*) FROM rc;
 COMMIT;
 SELECT count(*) FROM rc;
 -- expect:
 -- 0
 -- 1
--- 2
 -- 3
-
+-- 3
+-- 4
 -- probe: repeatable-read-snapshot
 -- backs: skills/serenedb-sql/SKILL.md
 CREATE TABLE rr (x INT);
@@ -152,18 +150,18 @@ SELECT :'LAST_ERROR_SQLSTATE';
 CREATE TABLE p (id INT);
 BEGIN;
 SAVEPOINT a;
+\echo :SQLSTATE
 ROLLBACK;
-SELECT :'LAST_ERROR_SQLSTATE';
 DECLARE c CURSOR FOR SELECT 1;
-SELECT :'LAST_ERROR_SQLSTATE';
+\echo :SQLSTATE
 SELECT * FROM p FOR UPDATE;
-SELECT :'LAST_ERROR_SQLSTATE';
-SELECT * FROM p FETCH FIRST 1 ROWS ONLY;
-SELECT :'LAST_ERROR_SQLSTATE';
+\echo :SQLSTATE
+SELECT * FROM p ORDER BY id FETCH FIRST 1 ROWS WITH TIES;
+\echo :SQLSTATE
 CREATE TABLE ident (id INT GENERATED ALWAYS AS IDENTITY);
-SELECT :'LAST_ERROR_SQLSTATE';
+\echo :SQLSTATE
 CREATE MATERIALIZED VIEW mv AS SELECT 1;
-SELECT :'LAST_ERROR_SQLSTATE';
+\echo :SQLSTATE
 -- expect:
 -- 42601
 -- 42601
@@ -171,7 +169,6 @@ SELECT :'LAST_ERROR_SQLSTATE';
 -- 42601
 -- 42601
 -- 42601
-
 -- probe: listen-notify-refused
 -- backs: skills/serenedb-sql/SKILL.md, skills/serenedb-apps/SKILL.md
 LISTEN x;
@@ -215,14 +212,10 @@ SELECT current_setting('sdb_levenshtein_max_terms'), 7/2;
 
 -- probe: set-scope-global-only
 -- backs: skills/serenedb-sql/SKILL.md, skills/serenedb-setup/SKILL.md, skills/serenedb-ops/SKILL.md, skills/serenedb-sql/references/performance.md
-SET SESSION threads = 2;
-SELECT :'LAST_ERROR_MESSAGE' LIKE '%cannot be set locally%';
 SET SESSION memory_limit = '1GB';
 SELECT :'LAST_ERROR_MESSAGE' LIKE '%cannot be set locally%';
 -- expect:
 -- t
--- t
-
 -- probe: set-local-reverts
 -- backs: skills/serenedb-sql/SKILL.md, skills/serenedb-query/SKILL.md
 BEGIN;
@@ -234,13 +227,16 @@ SELECT current_setting('sdb_levenshtein_max_terms');
 -- 9
 -- 50
 
--- probe: statement-timeout-ignored
+-- probe: timeouts
 -- backs: skills/serenedb-setup/SKILL.md, skills/serenedb-ops/SKILL.md, skills/serenedb-sql/references/semantics.md
-SET statement_timeout = 1;
-SELECT count(*) > 0 FROM range(20000000) t(i) WHERE i % 7 = 3;
+SET statement_timeout = 100;
+SELECT count(*) FROM range(100000000000) t(i) WHERE i % 7 = 3;
+RESET statement_timeout;
+SELECT :'LAST_ERROR_SQLSTATE';
+\! psql -X -q -c "SET lock_timeout = 1000" -c "SET idle_in_transaction_session_timeout = 1000" 2>&1 | grep -c 'is not enforced'
 -- expect:
--- t
-
+-- 57014
+-- 2
 -- probe: max-execution-time-cancels
 -- backs: skills/serenedb-setup/SKILL.md, skills/serenedb-ops/SKILL.md, skills/serenedb-query/SKILL.md, skills/serenedb-sql/references/semantics.md
 BEGIN READ ONLY;
@@ -249,7 +245,7 @@ SELECT count(*) FROM range(100000000000) t(i) WHERE i % 7 = 3;
 ROLLBACK;
 SELECT :'LAST_ERROR_MESSAGE';
 -- expect:
--- canceling statement due to user request
+-- canceling statement due to statement timeout
 
 -- probe: read-only-transaction-refuses-writes
 -- backs: skills/serenedb-query/SKILL.md
@@ -261,34 +257,15 @@ SELECT :'LAST_ERROR_MESSAGE' LIKE '%transaction is launched in read-only mode%';
 -- expect:
 -- t
 
--- probe: connection-limit-not-enforced
--- backs: skills/serenedb-setup/SKILL.md, skills/serenedb-ops/SKILL.md
-DROP ROLE IF EXISTS probe_limited;
-CREATE ROLE probe_limited LOGIN PASSWORD 'probe-pw' CONNECTION LIMIT 0;
-GRANT CONNECT ON DATABASE :"probe_db" TO probe_limited;
-\! PGUSER=probe_limited PGPASSWORD=probe-pw psql -X -At -q -c "SELECT 'connected'"
-REVOKE CONNECT ON DATABASE :"probe_db" FROM probe_limited;
-DROP ROLE probe_limited;
--- expect:
--- connected
-
 -- probe: role-without-password-refused
--- backs: skills/serenedb-setup/SKILL.md
+-- backs: skills/serenedb-setup/SKILL.md, skills/serenedb-query/SKILL.md
 DROP ROLE IF EXISTS probe_nopw;
 CREATE ROLE probe_nopw LOGIN;
 GRANT CONNECT ON DATABASE :"probe_db" TO probe_nopw;
-\! PGUSER=probe_nopw psql -X -At -q -w -c "SELECT 'connected'" 2>&1 | grep -c 'password authentication failed'
+\! PGUSER=probe_nopw psql -X -At -q -w -c "SELECT 'connected'" 2>&1 | grep -c 'no password supplied'
+\! PGUSER=probe_nopw PGPASSWORD=wrong psql -X -At -q -w -c "SELECT 'connected'" 2>&1 | grep -c 'password authentication failed'
 REVOKE CONNECT ON DATABASE :"probe_db" FROM probe_nopw;
 DROP ROLE probe_nopw;
 -- expect:
 -- 1
-
--- probe: pg-table-is-visible-capture
--- backs: skills/serenedb-apps/SKILL.md, skills/serenedb-apps/references/drivers.md
-CREATE TABLE vis (id INT);
-SELECT c.relname FROM pg_catalog.pg_class c WHERE pg_catalog.pg_table_is_visible(c.oid) AND c.relname = 'vis';
-SELECT pg_catalog.pg_class.relname FROM pg_catalog.pg_class WHERE pg_catalog.pg_table_is_visible(pg_catalog.pg_class.oid) AND pg_catalog.pg_class.relname = 'vis';
-SELECT :'LAST_ERROR_MESSAGE' LIKE 'More than one row returned by a subquery%';
--- expect:
--- vis
--- t
+-- 1

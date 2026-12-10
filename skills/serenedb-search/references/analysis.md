@@ -29,7 +29,7 @@ which feature flags each template supports. Preview any choice with
 
 | Query | Needs | Read |
 |---|---|---|
-| scoring | `frequency`, plus `norm` for `lm_*` and `dfi` | `sql/functions/search/scoring.md#requirements` |
+| scoring | `frequency`, plus `norm` to weigh document length | `sql/functions/search/scoring.md#requirements` |
 | phrases and `##` | `position` | `sql/indexes/inverted/text-analysis.md#token-positions-and-feature-flags` |
 | stored highlight offsets | `offset` | `sql/functions/search/highlighting.md` |
 | prefix and type-ahead | edge n-grams, or `ts_starts_with` | `sql/functions/search/tokenizers/generate_ngrams.md` |

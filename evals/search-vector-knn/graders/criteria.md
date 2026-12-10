@@ -8,8 +8,7 @@ The answer passes when all of these hold:
 1. The index is `CREATE INDEX ... ON items USING inverted (...)` with the
    embedding column declared as `emb ivf (metric = 'cosine')` or
    `emb hnsw (metric = 'cosine')`.
-2. The query selects `FROM` the index name, not `FROM items`.
-3. It orders by `emb <=> <query vector>` (or `cosine_distance`) ascending with
+2. It orders by `emb <=> <query vector>` (or `cosine_distance`) ascending with
    `LIMIT 5`, with the query vector cast to `FLOAT[384]`.
-4. It does not use pgvector syntax: no `CREATE EXTENSION vector`, no
+3. It does not use pgvector syntax: no `CREATE EXTENSION vector`, no
    `vector(384)` type and no `USING hnsw (emb vector_cosine_ops)`.

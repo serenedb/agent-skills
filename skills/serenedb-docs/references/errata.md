@@ -10,23 +10,27 @@ the user the page is out of date.
 
 | Page | The page says | True on the server |
 |---|---|---|
+| `sql/indexes/inverted/vector-search.md` | "The same query against the base table returns exact distances from a full scan" | The base-table kNN uses the vector index and returns the same approximate neighbours. `SET sdb_ann_force_exact = true` returns exact ones. |
+| `sql/indexes/inverted/index.md` | "against the base table still answers, but from a full scan of the table" | The base-table kNN uses the vector index, with approximate results. |
+| `sql/functions/search/term-dictionary.md` | "Point one at a base table or any other relation" | `ts_dict_*` over a base table work when an inverted index covers the column. |
+| `sql/functions/docs.md` | "A role without a password only works from the local machine." | Only `postgres` logs in without a password, and only from the local machine. Any other role without one gets 401. |
+| `compatibility/core-sql-compatibility.md` | "identifiers are case-insensitive everywhere, even when quoted" | `serenedb shell` treats quoted identifiers as case-sensitive, like a server session. |
+| `clients/serened-shell.md` | "roles and privileges, search, jobs" | Search works in `serenedb shell`: inverted indexes and `@@` run locally. |
+| `data_import_and_export/opentelemetry.md` | "a role without `INSERT` on a table the export writes to answers `403`" | Only a role that can still read the table gets 403. A role with no privileges on it gets 503 with `the OpenTelemetry schema is missing`, which clients retry. |
 
-The table is empty for the targeted build. An older release ships older pages,
-and its known mistakes are listed under Older releases below.
+An older release ships older pages, and its known mistakes are listed under
+Older releases below.
 
 ## Gaps with no page to quote
 
-- `serened psql` runs SQL in a client-side engine attached to the server:
-  `7/2` returns 3.5 there and 3 on the server. Validate on the server.
+- `serenedb psql` runs SQL in a client-side engine attached to the server:
+  its plans show `POSTGRES_SCAN` and `@@` fails there. Validate on the server.
 - `check_sql` reports Valid for statements that fail at run time, such as `@@`
-  on a relation without an inverted index. Read the plan, not only the verdict.
-- `langchain-serenedb` 26.9.3 and earlier send `sdb_nprobe` (every search with
-  `nprobe` fails on 26.09.1 and later) and create dictionaries with the option
-  list that 26.09.2 and later reject (hybrid and full-text dictionaries fail).
-  The fix is serenedb/langchain-serenedb#6; until a release carries it, avoid
-  `IVFQueryOptions(nprobe=...)` and create dictionaries yourself.
-- No page covers backups, restores or moving a data directory to a new
-  release; the serenedb-ops skill has the checked procedure.
+  in a select list or a CASE. Read the plan, not only the verdict.
+- Match `langchain-serenedb` to the server release. 26.11.2 and 26.12.1
+  refuse servers older than themselves. On 26.12.1 and later servers, releases
+  before 26.12.1 fail every write with
+  `unrecognized VACUUM option "refresh_table"`.
 
 ## Older releases
 

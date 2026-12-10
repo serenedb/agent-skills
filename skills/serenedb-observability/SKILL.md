@@ -2,7 +2,7 @@
 name: serenedb-observability
 description: >-
   Runs SereneDB as an OpenTelemetry backend: receiving OTLP logs, traces and
-  metrics over HTTP, the otel_* search tables and their schema, querying and
+  metrics over HTTP, the otel_* tables and their schema, querying and
   faceting telemetry with SQL, correlating traces and logs, dashboards in
   Grafana, retention and archiving to Parquet. Use it when pointing an OTel
   SDK or collector at SereneDB, when writing log search, trace or metric
@@ -15,11 +15,11 @@ compatibility: Needs a serened server with an http listener that serves ?api=ote
 
 # Telemetry on SereneDB
 
-SereneDB receives OTLP over HTTP itself and stores every signal in search
-tables, so log bodies are full-text searchable with BM25 and attributes stay
-queryable as JSON. There is no collector component to install. Look pages up
-with the serenedb-docs skill; this one says what to set, what to query and
-what fails quietly.
+SereneDB receives OTLP over HTTP itself and stores every signal in tables
+with inverted indexes, so log bodies are full-text searchable with BM25 and
+attributes stay queryable as JSON. There is no collector component to
+install. Look pages up with the serenedb-docs skill; this one says what to
+set, what to query and what fails quietly.
 
 ## 1. Receive
 
@@ -28,14 +28,13 @@ what fails quietly.
   and creates it. `data_import_and_export/opentelemetry.md#receiving-otlp-over-http`
 - The endpoints are `POST /v1/logs`, `/v1/traces` and `/v1/metrics`, in
   protobuf or JSON. `data_import_and_export/opentelemetry.md#encodings`
-- **Exporters must send uncompressed.** A `Content-Encoding` header answers
-  400, so set `compression: none` on the collector's `otlphttp` exporter.
 - **Every request needs Basic auth**, from the local machine too; without it
   the endpoint answers 401. The exporter's `basicauth` extension carries a
   role and its password.
-- The tables are created at startup when the listener serves `?api=otel`. A
-  custom schema (promoted columns, expression indexes) must be applied before
-  the first start. `data_import_and_export/opentelemetry.md#tables`
+- The tables are created at startup when the listener serves `?api=otel`. For
+  a schema of your own, start the listener with `create_schema=false` and
+  create the tables yourself.
+  `data_import_and_export/opentelemetry.md#your-own-schema`
 
 Check an endpoint with one JSON export before wiring a collector: a
 `200` with `{}` means the pipeline works.
@@ -45,15 +44,15 @@ Check an endpoint with one JSON export before wiring a collector: a
 Read `data_import_and_export/opentelemetry.md#querying` first; its examples
 cover search, facets, trace correlation, latency and metric rollups.
 
-- **The tables are search tables.** Query them directly: `FROM otel_logs`,
-  no index relation. The plan shows `Lookup: search`.
+- **Query the tables directly**: `FROM otel_logs`. Their inverted indexes
+  serve `@@` and the keyword filters.
 - **`@@` on `body`, `=` on keyword columns.** `body` is analyzed with
   `otel_body_dict`, so `body = '...'` compares whole values as a
   `Column Filter` and reads the column. `service_name`, `severity_text` and
   the other promoted columns are indexed verbatim, and `=` on them is served
   by the index.
-- **Time ranges** go through the index with `"timestamp" @@ ts_between(...)`
-  or `ts_ge(...)` on `TIMESTAMP_NS` values.
+- **Time ranges** go through the index, as plain comparisons on
+  `"timestamp"` or with `ts_between(...)` and `ts_ge(...)`.
 - **Attributes** outside the promoted columns live in JSON: filter with `->>`
   (a columnstore scan), or promote hot paths with an expression index.
   `data_import_and_export/opentelemetry.md#attributes`
@@ -69,10 +68,9 @@ mean to index must sit under `Index Filter`.
 
 ## 3. Freshness
 
-- New rows are visible after the next refresh, 1 s by default. Tests and
-  scripts run `VACUUM (REFRESH_TABLE) otel_logs` before reading.
+- Rows are visible as soon as their export commits, except to a transaction
+  that took its snapshot earlier.
   `data_import_and_export/opentelemetry.md#visibility`
-- `count(*)` still counts deleted rows until the refresh.
 
 ## 4. Dashboards
 
@@ -82,19 +80,20 @@ container is a remote client and needs a role with a password.
 
 ## 5. Retention and archiving
 
-- The schema is fixed: no ADD, DROP or ALTER COLUMN. To change it, create a
-  new table with `CREATE TABLE ... AS SELECT`, switch writers and rename.
-  `data_import_and_export/opentelemetry.md#schema-evolution`
+- The tables take `ALTER TABLE`, but a shipped column must keep its type, or
+  exports fail with 503. `data_import_and_export/opentelemetry.md#schema-evolution`
 - Archive old rows with `COPY (SELECT ... WHERE "timestamp" < ...) TO '<path or s3 URL>' (FORMAT parquet)`,
-  then `DELETE` the same range and refresh. Parquet on S3 stays queryable and
-  can be indexed in place with the serenedb-data skill.
+  then `DELETE` the same range; a job can delete on a schedule
+  (`data_import_and_export/opentelemetry.md#retention`). Parquet on S3 stays
+  queryable and can be indexed in place with the serenedb-data skill.
 - Back up the whole server with the serenedb-ops skill.
 
 ## 6. When exports fail
 
 | Symptom | Cause |
 |---|---|
-| 400 from every export | the exporter compresses; set `compression: none` |
-| 401 | no `Authorization` header, or a role without a password from a remote host |
-| 500 naming a missing relation | the listener's database has no OTel schema: the server was started without `?api=otel` on that database |
-| exports succeed, queries find nothing | no refresh yet, `=` on `body` or the wrong database (`&db=`) |
+| 415 from every export | a `Content-Encoding` the listener does not support; gzip works |
+| 401 | no `Authorization` header, a wrong password or a role without a password |
+| 503 naming the OpenTelemetry schema | a table was dropped or changed, or the exporting role has no privileges on it |
+| 403 | the exporting role can read the table but not insert |
+| exports succeed, queries find nothing | `=` on `body` or the wrong database (`&db=`) |

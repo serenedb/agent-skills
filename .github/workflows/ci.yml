@@ -37,8 +37,8 @@ jobs:
         run: |
           gh release download "$SERENED_RELEASE" --repo serenedb/serenedb --pattern 'serenedb-*-linux-amd64.tar.gz'
           tar -xzf serenedb-*-linux-amd64.tar.gz
-          echo "SERENED=$(ls -d "$PWD"/serenedb-*-linux-amd64/usr/bin/serened)" >> "$GITHUB_ENV"
-      - run: python3 tools/check_docs.py --serened "$SERENED"
+          echo "SERENEDB=$(ls -d "$PWD"/serenedb-*-linux-amd64/usr/bin/serenedb)" >> "$GITHUB_ENV"
+      - run: python3 tools/check_docs.py --serenedb "$SERENEDB"
 
   probes:
     if: ${{ inputs.release || vars.SERENED_RELEASE }}
@@ -52,6 +52,7 @@ jobs:
           gh release download "$SERENED_RELEASE" --repo serenedb/serenedb --pattern 'serenedb-*-linux-amd64.tar.gz'
           tar -xzf serenedb-*-linux-amd64.tar.gz
           echo "SERENED=$(ls -d "$PWD"/serenedb-*-linux-amd64/usr/bin/serened)" >> "$GITHUB_ENV"
+          echo "SERENEDB=$(ls -d "$PWD"/serenedb-*-linux-amd64/usr/bin/serenedb)" >> "$GITHUB_ENV"
       - name: Install clients
         run: |
           sudo apt-get update
@@ -71,6 +72,6 @@ jobs:
       - run: >-
           python3 tools/check_probes.py --host 127.0.0.1 --port 7890
           --http http://127.0.0.1:8080 --otel http://127.0.0.1:4318 --es http://127.0.0.1:9200
-          --serened "$SERENED"
+          --serenedb "$SERENEDB"
       - if: failure()
         run: tail -n 200 "$RUNNER_TEMP/serened.log"

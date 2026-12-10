@@ -5,7 +5,6 @@ column or run the hosted search with the original words.
 
 | Misses | Lands |
 |---|---|
-| rows not visible after insert | visibility refresh model |
 | search as you type | autocomplete as you type |
 | did you mean | spell correction suggestions |
 | levenshtein | fuzzy search typo tolerance |

@@ -10,7 +10,7 @@ description: >-
   slow or runs out of memory. Not for search features (serenedb-search) or
   driver and ORM code (serenedb-apps).
 license: Apache-2.0
-compatibility: Checking SQL needs a serened server; lookups also work through serened shell.
+compatibility: Checking SQL needs a serened server; lookups also work through serenedb shell.
 ---
 
 # SQL on a SereneDB server
@@ -46,10 +46,7 @@ has the rest.
 - **Identifiers.** Unquoted names fold to lowercase. Quoted names are
   case-sensitive on server tables: after `CREATE TABLE MyTable`,
   `FROM "MyTable"` fails. `compatibility/keywords_and_identifiers.md`
-- **Integer arithmetic.** `/` on integers truncates, and `1/0` and `1 % 0`
-  return NULL instead of raising an error.
-  `compatibility/core-sql-compatibility.md#integer-division-operator-`
-- **NUMERIC and VARCHAR.** Bare `NUMERIC` is `DECIMAL(18,3)`, so declare
+- **NUMERIC and VARCHAR.** Bare `NUMERIC` is `DECIMAL(38,10)`, so declare
   precision and scale. Lengths in `VARCHAR(n)` are not enforced.
   `sql/data_types/numeric.md`, `sql/data_types/text.md`
 - **NULL order.** `ORDER BY ... DESC` puts NULLs last, where PostgreSQL puts
@@ -58,13 +55,14 @@ has the rest.
   to the column's type. `compatibility/sql_quirks.md`
 - **Regex and format.** `regexp_matches` returns a boolean, and `format` takes
   PostgreSQL specifiers (`%s`, `%I`, `%L`). `sql/functions/text.md`
-- **JSON.** `->` and `->>` take PostgreSQL keys and indexes, not JSONPath, and
-  there is no `jsonb`. `data_import_and_export/json/json_functions.md`
+- **JSON.** `->` and `->>` take PostgreSQL keys and indexes, not JSONPath.
+  `jsonb` is stored as `JSON`, and the `jsonb_*` functions do not exist.
+  `data_import_and_export/json/json_functions.md`
 
 ## 3. What does not parse
 
 SAVEPOINT, `DECLARE ... CURSOR` and `FETCH`, `SELECT ... FOR UPDATE`,
-`FETCH FIRST n ROWS ONLY` (use `LIMIT`), `GENERATED ... AS IDENTITY` (use a
+`FETCH FIRST ... WITH TIES`, `GENERATED ... AS IDENTITY` (use a
 sequence default), CREATE DOMAIN, UNLOGGED tables, CREATE MATERIALIZED VIEW
 (use `CREATE TABLE ... AS`), CREATE EXTENSION, `CREATE INDEX CONCURRENTLY`,
 PL/pgSQL bodies and `EXPLAIN (ANALYZE, BUFFERS)`. SQL-language
@@ -75,13 +73,13 @@ not supported. The list is on `compatibility/core-sql-compatibility.md`.
 
 - The default isolation is repeatable read; SERIALIZABLE is refused.
   READ COMMITTED sees new commits per statement only until the transaction
-  first writes, then keeps that snapshot. `sql/statements/transactions.md#isolation-level`
+  first runs DDL, then keeps that snapshot. `sql/statements/transactions.md#isolation-level`
 - One failed statement aborts the whole transaction, and without savepoints
   nothing inside it can be kept. A later COMMIT rolls back.
 - A plain `SET` of an engine option (`default_null_order`,
   `preserve_insertion_order`) is GLOBAL and changes every session on the
   server; `sdb_` settings and `integer_division` stay in the session;
-  `threads` and `memory_limit` are global only. Use `SET LOCAL` inside a
+  `memory_limit` is global only. Use `SET LOCAL` inside a
   transaction, or `SET SESSION`. `sql/statements/set/index.md#scopes`
 
 ## 5. Check before handing SQL over
@@ -89,18 +87,17 @@ not supported. The list is on `compatibility/core-sql-compatibility.md`.
 1. `check_sql` on every statement: it catches parse errors and missing
    functions.
 2. A literal-only probe on the server for each semantic you rely on:
-   `SELECT 7/2, 1/0 IS NULL, format('%s', 1)`. `check_sql` also shows
+   `SELECT 7/2, 1 = '1.1', format('%s', 1)`. `check_sql` also shows
    constants folded into the plan.
-3. Never probe in `serened shell` or `serened psql`; their engine runs locally
-   with DuckDB defaults.
+3. Probe on the server: `serenedb shell` and `serenedb psql` run their own
+   local engine.
 
 ## 6. Introspection
 
 references/introspection.md lists what to query: sessions and cancellation,
 settings, sizes, catalog objects and metrics. Remember:
-- `sdb_*` functions exist only on the server; the shell has the `duckdb_*`
-  names.
-- Parentheses matter: `sdb_settings()` and the `sdb_settings` table differ.
+- `sdb_settings()` lists the settings in effect; the `sdb_flags` table holds
+  the process flags.
 
 ## 7. Slow queries and memory
 
@@ -112,7 +109,6 @@ Triage in this order:
 - **Search queries:** read the plan markers in the serenedb-search skill.
 - **Operating-system limits for inverted indexes:** open files and
   `vm.max_map_count`, in `cookbook/performance/environment.md`.
-- **`memory_limit`** takes absolute sizes.
 - **Stale advice:** much of `cookbook/performance/` is generic DuckDB advice
   written for an embedded library. references/performance.md says which parts
   still apply.

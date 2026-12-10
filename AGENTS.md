@@ -8,7 +8,7 @@
   lists the one plugin with source `./`.
 - `.mcp.json` registers the hosted docs search.
 - `tools/lint.py` checks structure; `tools/check_docs.py` checks content
-  against a `serened` build.
+  against a `serenedb` build.
 - `tests/objects.txt`, `tests/lookups.tsv` and `tests/heldout.tsv` are its
   inputs.
 - `tools/check_probes.py` checks server behaviour; `tests/probes/*.sql` and
@@ -51,13 +51,13 @@ the docs in serenedb/serenedb first and route to the new section.
 
 ```bash
 python3 tools/lint.py
-python3 tools/check_docs.py --serened /path/to/serened
+python3 tools/check_docs.py --serenedb /path/to/serenedb
 python3 tools/check_probes.py --port 7890 --http http://127.0.0.1:8080 \
-  --otel http://127.0.0.1:4318 --es http://127.0.0.1:9200 --serened /path/to/serened
+  --otel http://127.0.0.1:4318 --es http://127.0.0.1:9200 --serenedb /path/to/serenedb
 claude plugin validate .
 ```
 
-`check_docs.py` must pass against the serened build the skills target:
+`check_docs.py` must pass against the serenedb build the skills target:
 - every cited path and heading slug resolves;
 - every errata row still quotes its page;
 - every name in `tests/objects.txt` resolves;

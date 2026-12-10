@@ -1,6 +1,5 @@
 # query	expected pages (any one, comma-separated)	top k	directory scope (optional)
 # Every phrasing the skills promise will land. All must pass.
-visibility refresh model	sql/indexes/inverted/maintenance.md	3
 autocomplete as you type	cookbook/search/autocomplete.md	3
 spell correction suggestions	cookbook/search/spell-correction.md	3
 fuzzy search typo tolerance	sql/indexes/inverted/full-text-search.md,cookbook/search/fuzzy-search.md,sql/functions/search/full-text.md	3

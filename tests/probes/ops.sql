@@ -6,10 +6,12 @@ CREATE TABLE m (id INT PRIMARY KEY, body TEXT);
 CREATE INDEX m_idx ON m USING inverted (id, body);
 SELECT count(*) FROM sdb_metrics WHERE metric = 'pg_connections' AND relation_id IS NULL;
 SELECT count(*) FROM sdb_metrics s JOIN pg_class c ON c.oid = s.relation_id
-WHERE c.relname = 'm_idx' AND s.metric IN ('num_docs', 'num_live_docs', 'num_failed_commits', 'num_failed_cleanups', 'num_failed_consolidations');
+WHERE c.relname = 'm' AND s.metric IN ('num_docs', 'num_live_docs', 'num_failed_cleanups', 'num_failed_consolidations');
+SELECT count(*) FROM sdb_metrics s JOIN pg_class c ON c.oid = s.relation_id WHERE c.relname = 'm_idx';
 -- expect:
 -- 1
--- 5
+-- 4
+-- 0
 
 -- probe: pg-stat-activity-shape
 -- backs: skills/serenedb-ops/SKILL.md, skills/serenedb-sql/references/introspection.md

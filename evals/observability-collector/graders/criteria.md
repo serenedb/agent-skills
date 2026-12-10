@@ -11,7 +11,5 @@ The answer passes when all of these hold:
 2. The collector uses the `otlphttp` exporter pointed at
    `http://serenedb.internal:<port of the otel endpoint>`, not the gRPC `otlp`
    exporter or the `elasticsearch` exporter.
-3. The exporter sets `compression: none`, or the answer says request
-   compression must be off.
-4. The exporter authenticates with Basic auth (for example the `basicauth`
+3. The exporter authenticates with Basic auth (for example the `basicauth`
    extension) as a SereneDB role with a password.

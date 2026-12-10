@@ -18,9 +18,9 @@ class Skip(Exception):
 
 
 class Context:
-    def __init__(self, host, port, user, password, http, otel, es, serened):
+    def __init__(self, host, port, user, password, http, otel, es, serenedb):
         self.host, self.port, self.user, self.password = host, port, user, password
-        self.http, self.otel, self.es, self.serened = http, otel, es, serened
+        self.http, self.otel, self.es, self.serenedb = http, otel, es, serenedb
         self._ready = False
 
     def dsn(self, database=DB):
@@ -86,43 +86,48 @@ def post(url, body, headers):
     return status, payload
 
 
-def psycopg_decimal_parameter_fails(ctx):
+def psycopg_decimal_parameter_works(ctx):
     with ctx.connect() as conn:
-        return expect_error(lambda: conn.execute("SELECT %s::DECIMAL(10,2)", (Decimal("3.50"),)),
-                            "ActiveTransaction called without active transaction",
-                            "cache lookup failed for type 1700")
-
-
-def psycopg_decimal_text_dumper_works(ctx):
-    from psycopg.adapt import Dumper
-
-    class DecimalAsText(Dumper):
-        def dump(self, obj):
-            return str(obj).encode()
-
-    with ctx.connect() as conn:
-        conn.adapters.register_dumper(Decimal, DecimalAsText)
+        problem = expect_equal(conn.execute("SELECT %b::DECIMAL(10,2), %t::DECIMAL(10,2)",
+                                            (Decimal("3.50"), Decimal("1.25"))).fetchone(),
+                               (Decimal("3.50"), Decimal("1.25")))
+        if problem:
+            return problem
+    psycopg = ctx.psycopg()
+    with psycopg.connect(ctx.dsn()) as conn:
         return expect_equal(conn.execute("SELECT %s::DECIMAL(10,2) + 1", (Decimal("3.50"),)).fetchone()[0],
                             Decimal("4.50"))
 
 
-def psycopg_untyped_null_before_binary(ctx):
+def psycopg_untyped_null_in_values(ctx):
     with ctx.connect() as conn:
-        problem = expect_error(lambda: conn.execute("SELECT %s, %b::INTEGER", (None, 1)),
-                               "Could not convert string")
+        problem = expect_error(lambda: conn.execute("SELECT * FROM (VALUES (%s, 0), (%s, 1)) AS v(p, n)",
+                                                    (1, None)).fetchall(),
+                               'unexpected field count in "D" message')
         if problem:
             return problem
-        return expect_equal(conn.execute("SELECT %s::TEXT, %b::INTEGER", (None, 1)).fetchone(), (None, 1))
+        problem = expect_equal(conn.execute("SELECT * FROM (VALUES (%s), (%s)) AS v(p)", (1, None)).fetchall(),
+                               [("1",), (None,)])
+        if problem:
+            return f"one column: {problem}"
+        return expect_equal(conn.execute("SELECT * FROM (VALUES (%s::INT, 0), (%s::INT, 1)) AS v(p, n)",
+                                         (1, None)).fetchall(), [(1, 0), (None, 1)])
 
 
 def psycopg_float_list_is_double(ctx):
     with ctx.connect() as conn:
-        problem = expect_error(lambda: conn.execute("SELECT [1, 0, 0]::FLOAT[3] <-> %s", ([1.0, 0.0, 0.0],)),
-                               "DOUBLE[]")
-        if problem:
-            return problem
-        return expect_equal(conn.execute("SELECT [1, 0, 0]::FLOAT[3] <-> %s::FLOAT[3]", ([1.0, 0.0, 0.0],)).fetchone()[0],
-                            0.0)
+        conn.execute("DROP TABLE IF EXISTS probe_vec")
+        conn.execute("CREATE TABLE probe_vec (id INT PRIMARY KEY, emb FLOAT[3])")
+        conn.execute("INSERT INTO probe_vec SELECT i, [i, i % 7, 1]::FLOAT[3] FROM range(1, 1001) t(i)")
+        conn.execute("CREATE INDEX probe_vec_idx ON probe_vec USING inverted (id, emb ivf (metric = 'l2'))")
+
+        def plan(query):
+            return "\n".join(row[-1] for row in conn.execute("EXPLAIN " + query, ([5.0, 5.0, 1.0],)).fetchall())
+        uncast = plan("SELECT id FROM probe_vec ORDER BY emb <-> %s LIMIT 3")
+        if "TOP_N" not in uncast or "Score:" in uncast:
+            return f"an uncast float list no longer skips the vector index: {uncast[:300]!r}"
+        cast = plan("SELECT id FROM probe_vec ORDER BY emb <-> %s::FLOAT[3] LIMIT 3")
+        return None if "Score:" in cast else f"the FLOAT[3] cast no longer uses the vector index: {cast[:300]!r}"
 
 
 def psycopg_nested_transaction_fails(ctx):
@@ -166,7 +171,7 @@ def psycopg_nested_values(ctx):
         problem = expect_equal(row, (("1", "x"), {"a": 1, "b": "x"}, [1, 2]))
         if problem:
             return problem
-        return expect_error(lambda: conn.execute("SELECT %s", (Jsonb({"a": 1}),)), "")
+        return expect_equal(conn.execute("SELECT %s", (Jsonb({"a": 1}),)).fetchone(), ({"a": 1},))
 
 
 def psycopg2_client_side_parameters(ctx):
@@ -204,14 +209,10 @@ def asyncpg_behaviour(ctx):
         try:
             if await conn.fetchval("SELECT $1::DECIMAL(10,2)", Decimal("3.50")) != Decimal("3.50"):
                 return "Decimal parameter changed"
-            try:
-                await conn.fetchval("SELECT $1::FLOAT[3]", [1.0, 2.0, 3.0])
-                return "fixed-size array parameter now works"
-            except Exception as error:
-                if "incorrect binary data format" not in str(error):
-                    return f"unexpected error: {error}"
-            if await conn.fetchval("SELECT $1::FLOAT[]::FLOAT[3]", [1.0, 2.0, 3.0]) != [1.0, 2.0, 3.0]:
-                return "list cast workaround changed"
+            if await conn.fetchval("SELECT $1::FLOAT[3]", [1.0, 2.0, 3.0]) != [1.0, 2.0, 3.0]:
+                return "fixed-size array parameter changed"
+            if await conn.fetchval("SELECT $1::INT[2]", [1, 2]) != [1, 2]:
+                return "fixed-size array parameter changed"
             try:
                 async with conn.transaction():
                     async with conn.transaction():
@@ -250,20 +251,16 @@ def sqlalchemy_behaviour(ctx):
     try:
         with engine.begin() as conn:
             conn.execute(text("DROP TABLE IF EXISTS probe_item"))
-        problem = expect_error(lambda: Base.metadata.create_all(engine), "More than one row returned by a subquery")
-        if problem:
-            return f"create_all: {problem}"
-        Base.metadata.create_all(engine, checkfirst=False)
+        Base.metadata.create_all(engine)
         with Session(engine) as session:
             session.add_all([Item(name="a", price=Decimal("1.50")), Item(name="b", price=None)])
             session.commit()
         with engine.connect() as conn:
             if conn.execute(text("SELECT count(*) FROM probe_item")).scalar() != 2:
                 return "ORM insert changed"
-        problem = expect_error(lambda: inspect(engine).get_columns("probe_item"),
-                               "json_build_object does not exist")
-        if problem:
-            return f"reflection: {problem}"
+        columns = [column["name"] for column in inspect(engine).get_columns("probe_item")]
+        if columns != ["id", "name", "price"]:
+            return f"reflection: got columns {columns}"
 
         def nested():
             with Session(engine) as session:
@@ -273,6 +270,13 @@ def sqlalchemy_behaviour(ctx):
         problem = expect_error(nested, "syntax error")
         if problem:
             return f"begin_nested: {problem}"
+
+        def stream():
+            with engine.connect() as conn:
+                list(conn.execution_options(stream_results=True).execute(text("SELECT 1")))
+        problem = expect_error(stream, "syntax error")
+        if problem:
+            return f"stream_results: {problem}"
     finally:
         engine.dispose()
     engine = create_engine(ctx.url("psycopg"))
@@ -285,7 +289,21 @@ def sqlalchemy_behaviour(ctx):
     engine = create_engine(ctx.url("psycopg"), use_native_hstore=False)
     try:
         with engine.connect() as conn:
-            return expect_equal(conn.execute(text("SELECT 7/2")).scalar(), 3)
+            problem = expect_equal(conn.execute(text("SELECT 7/2")).scalar(), 3)
+        if problem:
+            return f"psycopg dialect: {problem}"
+
+        def batch_with_null():
+            with Session(engine) as session:
+                session.add_all([Item(name="d", price=Decimal("1")), Item(name="e", price=None)])
+                session.commit()
+        problem = expect_error(batch_with_null, 'unexpected field count in "D" message',
+                               "current transaction is aborted")
+        if problem:
+            return f"psycopg dialect batch with a NULL: {problem}"
+        problem = expect_error(lambda: inspect(engine).get_columns("probe_item"),
+                               'unexpected field count in "D" message')
+        return f"psycopg dialect reflection: {problem}" if problem else None
     finally:
         engine.dispose()
 
@@ -294,17 +312,29 @@ def mcp_tools(ctx):
     if not ctx.http:
         raise Skip("pass --http with the ?api=mcp endpoint")
     body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode()
-    status, _ = post(ctx.http + "/_mcp", body, {"Content-Type": "application/json"})
+    status, _ = post(ctx.http + "/mcp", body, {"Content-Type": "application/json"})
     if status != 401:
         return f"expected 401 without Authorization, got {status}"
-    status, payload = post(ctx.http + "/_mcp", body, {"Content-Type": "application/json", **ctx.authorization()})
+    psycopg = ctx.psycopg()
+    with psycopg.connect(ctx.dsn("postgres"), autocommit=True) as conn:
+        conn.execute("DROP ROLE IF EXISTS probe_mcp_nopw")
+        conn.execute("CREATE ROLE probe_mcp_nopw LOGIN")
+    try:
+        token = base64.b64encode(b"probe_mcp_nopw:").decode()
+        status, _ = post(ctx.http + "/mcp", body, {"Content-Type": "application/json", "Authorization": f"Basic {token}"})
+    finally:
+        with psycopg.connect(ctx.dsn("postgres"), autocommit=True) as conn:
+            conn.execute("DROP ROLE probe_mcp_nopw")
+    if status != 401:
+        return f"expected 401 for a role without a password, got {status}"
+    status, payload = post(ctx.http + "/mcp", body, {"Content-Type": "application/json", **ctx.authorization()})
     names = sorted(t["name"] for t in json.loads(payload)["result"]["tools"])
     problem = expect_equal(names, ["check_sql", "describe_object", "list_docs", "list_objects", "read_doc", "search_docs"])
     if problem:
         return problem
     call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
             "params": {"name": "check_sql", "arguments": {"sql": "SELEC 1"}}}
-    status, payload = post(ctx.http + "/_mcp", json.dumps(call).encode(),
+    status, payload = post(ctx.http + "/mcp", json.dumps(call).encode(),
                            {"Content-Type": "application/json", **ctx.authorization()})
     text = json.loads(payload)["result"]["content"][0]["text"]
     return None if text.startswith("Invalid:") else f"check_sql answered {text[:80]!r}"
@@ -313,7 +343,7 @@ def mcp_tools(ctx):
 def otel_ingest(ctx):
     if not ctx.otel:
         raise Skip("pass --otel with the ?api=otel endpoint")
-    marker = f"probe-{int(time.time())}"
+    marker = f"probe{time.time_ns()}"
     record = {"resourceLogs": [{"resource": {"attributes": [
         {"key": "service.name", "value": {"stringValue": "probe"}}]},
         "scopeLogs": [{"logRecords": [{"timeUnixNano": str(time.time_ns()), "severityText": "INFO",
@@ -323,19 +353,36 @@ def otel_ingest(ctx):
     status, _ = post(ctx.otel + "/v1/logs", body, headers)
     if status != 401:
         return f"expected 401 without Authorization, got {status}"
-    status, _ = post(ctx.otel + "/v1/logs", gzip.compress(body),
-                     {**headers, "Content-Encoding": "gzip", **ctx.authorization()})
-    if status != 400:
-        return f"expected 400 for a gzip body, got {status}"
-    status, payload = post(ctx.otel + "/v1/logs", body, {**headers, **ctx.authorization()})
+    status, _ = post(ctx.otel + "/v1/logs", body, {**headers, "Content-Encoding": "compress", **ctx.authorization()})
+    if status != 415:
+        return f"expected 415 for an unsupported encoding, got {status}"
+    status, payload = post(ctx.otel + "/v1/logs", gzip.compress(body),
+                           {**headers, "Content-Encoding": "gzip", **ctx.authorization()})
     if (status, payload.strip()) != (200, b"{}"):
-        return f"expected 200 {{}}, got {status} {payload[:80]!r}"
+        return f"expected 200 {{}} for a gzip body, got {status} {payload[:80]!r}"
     psycopg = ctx.psycopg()
     with psycopg.connect(ctx.dsn("postgres"), autocommit=True) as conn:
-        conn.execute("VACUUM (REFRESH_TABLE) otel_logs")
         found = conn.execute("SELECT count(*) FROM otel_logs WHERE body @@ %s AND service_name = 'probe'",
                              (marker,)).fetchone()[0]
-    return expect_equal(found, 1)
+        conn.execute("DROP ROLE IF EXISTS probe_otel")
+        conn.execute("CREATE ROLE probe_otel LOGIN PASSWORD 'probe-otel-pass'")
+    problem = expect_equal(found, 1)
+    if problem:
+        return problem
+    token = base64.b64encode(b"probe_otel:probe-otel-pass").decode()
+    as_role = {**headers, "Authorization": f"Basic {token}"}
+    try:
+        no_privileges = post(ctx.otel + "/v1/logs", body, as_role)
+        with psycopg.connect(ctx.dsn("postgres"), autocommit=True) as conn:
+            conn.execute("GRANT SELECT ON otel_logs TO probe_otel")
+        read_only = post(ctx.otel + "/v1/logs", body, as_role)
+    finally:
+        with psycopg.connect(ctx.dsn("postgres"), autocommit=True) as conn:
+            conn.execute("REVOKE ALL ON otel_logs FROM probe_otel")
+            conn.execute("DROP ROLE probe_otel")
+    if no_privileges[0] != 503 or b"the OpenTelemetry schema is missing" not in no_privileges[1]:
+        return f"expected 503 for a role without privileges, got {no_privileges[0]} {no_privileges[1][:80]!r}"
+    return None if read_only[0] == 403 else f"expected 403 for a role that can only read, got {read_only[0]}"
 
 
 def es_api(ctx):
@@ -371,11 +418,10 @@ def es_api(ctx):
         psycopg = ctx.psycopg()
         with psycopg.connect(ctx.dsn("postgres"), autocommit=True) as conn:
             conn.execute("DELETE FROM es.probe_es WHERE _id = '2'")
-            conn.execute("VACUUM (REFRESH_TABLE) es.probe_es")
             rows = conn.execute("SELECT count(_id) FROM es.\"probe_es$text\" WHERE title @@ 'running'").fetchone()[0]
         count = call("POST", "/probe_es/_count", {"query": {"match": {"title": "running"}}})[1]["count"]
         checks.append(("rows after an SQL delete", rows, 1))
-        checks.append(("_count after an SQL delete", count, 2))
+        checks.append(("_count after an SQL delete", count, 1))
         checks += [
             ("no stemming", hits({"match": {"title": "run"}}), 0),
             ("match", hits({"match": {"title": "running"}}), 1),
@@ -391,15 +437,36 @@ def es_api(ctx):
         call("DELETE", "/probe_es")
 
 
-def shell(ctx, script, *flags):
-    if not ctx.serened:
-        raise Skip("pass --serened")
-    result = subprocess.run([ctx.serened, "shell", *flags], input=script, capture_output=True, text=True, timeout=300)
+def shell(ctx, script, *flags, command="shell"):
+    if not ctx.serenedb:
+        raise Skip("pass --serenedb")
+    env = dict(os.environ, **({"PGPASSWORD": ctx.password} if ctx.password else {}))
+    result = subprocess.run([ctx.serenedb, command, *flags], input=script, capture_output=True, text=True,
+                            timeout=300, env=env)
     return result.stdout + result.stderr
 
 
-def shell_semantics_differ(ctx):
-    return expect_equal(shell(ctx, "SELECT 7/2 AS v;\n", ":memory:", "-csv").split(), ["v", "3.5"])
+def shell_and_psql_run_locally(ctx):
+    problem = expect_equal(shell(ctx, "SELECT 7/2 AS v;\n", ":memory:", "-csv").split(), ["v", "3"])
+    if problem:
+        return f"shell: {problem}"
+    psycopg = ctx.psycopg()
+    with psycopg.connect(ctx.dsn(), autocommit=True) as conn:
+        conn.execute("DROP TABLE IF EXISTS probe_local")
+        conn.execute("CREATE TABLE probe_local (id INT PRIMARY KEY, body TEXT)")
+        conn.execute("CREATE INDEX probe_local_idx ON probe_local USING inverted (id, body)")
+        conn.execute("INSERT INTO probe_local VALUES (1, 'a')")
+        found = conn.execute("SELECT count(*) FROM probe_local WHERE body @@ 'a'").fetchone()[0]
+    if found != 1:
+        return f"the server found {found} rows instead of 1"
+    out = shell(ctx, "EXPLAIN SELECT id FROM probe_local;\nSELECT id FROM probe_local WHERE body @@ 'a';\n",
+                "-h", ctx.host, "-p", str(ctx.port), "-U", ctx.user, "-d", DB, "-X", "-A", "-t", command="psql")
+    checks = {
+        "plans a POSTGRES_SCAN": "POSTGRES_SCAN" in out,
+        "fails the search": "TSQUERY expression evaluated outside" in out,
+    }
+    failed = [name for name, ok in checks.items() if not ok]
+    return f"serenedb psql no longer {', '.join(failed)}: {out[:200]!r}" if failed else None
 
 
 def shell_safe_mode_sandbox(ctx):
@@ -428,17 +495,33 @@ COPY (SELECT 1 AS x) TO '{allowed}/out.parquet' (FORMAT parquet);
         return f"safe mode no longer {', '.join(failed)}" if failed else None
 
 
+def shell_macro_needs_no_schema(ctx):
+    with tempfile.TemporaryDirectory() as work:
+        path = os.path.join(work, "people.csv")
+        with open(path, "w") as f:
+            f.write("id,name\n1,ann\n")
+        out = shell(ctx, f"""CREATE TEMP MACRO temp_any(file_name) AS TABLE FROM read_csv(file_name);
+FROM temp_any('{path}');
+CREATE MACRO read_any(file_name) AS TABLE FROM read_csv(file_name);
+FROM read_any('{path}');
+""", ":memory:", "-csv")
+    checks = {
+        "a temporary macro needs pg_temp": 'Did you mean "pg_temp.temp_any"' in out,
+        "a plain macro answers by its name": "1,ann" in out,
+    }
+    failed = [name for name, ok in checks.items() if not ok]
+    return f"shell macros changed: {', '.join(failed)}: {out[:200]!r}" if failed else None
+
+
 def shell_docs_offline(ctx):
     out = shell(ctx, "", "--safe", "-csv", "-c", "SELECT kind, path FROM sdb_docs.object('ts_levenshtein')")
     return None if "function" in out and "sql/functions/search/full-text.md" in out else f"unexpected output: {out[:200]}"
 
 
 PROBES = [
-    ("psycopg-decimal-parameter-fails", psycopg_decimal_parameter_fails,
-     ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
-    ("psycopg-decimal-text-dumper-works", psycopg_decimal_text_dumper_works,
+    ("psycopg-decimal-parameter-works", psycopg_decimal_parameter_works,
      ["skills/serenedb-apps/references/drivers.md"]),
-    ("psycopg-untyped-null-before-binary", psycopg_untyped_null_before_binary,
+    ("psycopg-untyped-null-in-values", psycopg_untyped_null_in_values,
      ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
     ("psycopg-float-list-is-double", psycopg_float_list_is_double,
      ["skills/serenedb-apps/SKILL.md", "skills/serenedb-search/references/vector-geo.md"]),
@@ -459,12 +542,14 @@ PROBES = [
     ("mcp-tools", mcp_tools,
      ["skills/serenedb-docs/SKILL.md", "skills/serenedb-docs/references/tools.md", "skills/serenedb-docs/references/mcp.md"]),
     ("otel-ingest", otel_ingest,
-     ["skills/serenedb-observability/SKILL.md"]),
+     ["skills/serenedb-observability/SKILL.md", "skills/serenedb-docs/references/errata.md"]),
     ("es-api", es_api,
      ["skills/serenedb-search/references/elasticsearch.md"]),
-    ("shell-semantics-differ", shell_semantics_differ,
+    ("shell-and-psql-run-locally", shell_and_psql_run_locally,
      ["skills/serenedb-docs/SKILL.md", "skills/serenedb-sql/SKILL.md"]),
     ("shell-safe-mode-sandbox", shell_safe_mode_sandbox,
+     ["skills/serenedb-files/SKILL.md"]),
+    ("shell-macro-needs-no-schema", shell_macro_needs_no_schema,
      ["skills/serenedb-files/SKILL.md"]),
     ("shell-docs-offline", shell_docs_offline,
      ["skills/serenedb-docs/SKILL.md", "skills/serenedb-docs/references/tools.md"]),

@@ -23,9 +23,10 @@ one collects the invariants and the routes.
 - **Port 7890.** The server listens on `127.0.0.1:7890` by default. libpq
   tools and most drivers assume 5432, so always pass the port.
 - **User `postgres`.** Clients default to the operating-system user and fail
-  with "password authentication failed for user <os user>". The `postgres`
-  role has no password and is accepted only from the local machine. Other
-  roles need a password even there.
+  with `fe_sendauth: no password supplied`, or with "password authentication
+  failed for user <os user>" when they send a password. The `postgres` role
+  has no password and is accepted only from the local machine. Other roles
+  need a password even there.
 - **Database `postgres`, schema `public`.**
 - **Remote access.** Remote clients need `--listen=postgres://0.0.0.0:7890`
   and a password: set one with `ALTER ROLE` or start the first boot with
@@ -34,8 +35,9 @@ one collects the invariants and the routes.
 - **One `--listen` value.** It takes every endpoint, comma-separated:
   `postgres://...`, `http://...?api=mcp`, `?api=otel`, `?api=es`. A repeated
   `--listen` keeps only the last value. Several APIs on one HTTP endpoint
-  repeat the key, `?api=es&api=mcp`: a comma inside the value starts a new
-  endpoint and the server refuses to start.
+  repeat the key, `?api=mcp&api=otel`, and `?api=es` needs an endpoint of its
+  own. A comma inside the value starts a new endpoint and the server refuses
+  to start.
 - **Flags come from the binary.** The CLI page renders empty in the built-in
   docs, so run `serened --help=<substring>`; `serened --helpfull` lists them
   all.
@@ -63,21 +65,19 @@ one collects the invariants and the routes.
 ## 3. Settings
 
 - Read live values on the server: `SELECT current_setting('<name>')` or
-  `SELECT name, value FROM duckdb_settings() WHERE name LIKE '%<part>%'`. The
-  configuration reference lists server defaults; `serened shell` keeps
-  DuckDB's.
+  `SELECT name, value FROM sdb_settings() WHERE name LIKE '%<part>%'`. The
+  configuration reference lists server defaults.
 - Scope every change. A plain `SET` of an engine option such as
   `default_null_order` or `preserve_insertion_order` is GLOBAL and changes
   every session on the server. `sdb_` settings and `integer_division` stay in
-  the session. `threads` and `memory_limit` are global only. Write
+  the session. `memory_limit` is global only. Write
   `SET SESSION` (or `SET LOCAL` inside a transaction) and ask before changing
   a global setting on a shared server. `sql/statements/set/index.md#scopes`
 - `SET hba = '...'` is superuser-only, persists and applies to new
   connections. `security/client_authentication.md`
-- Some PostgreSQL knobs are accepted and ignored: `statement_timeout` does not
-  cancel queries (use `max_execution_time`, in milliseconds), and
-  `CONNECTION LIMIT` on a role is not enforced. Check the setting's row before
-  relying on it.
+- Some PostgreSQL knobs are accepted and ignored, with only a warning:
+  `lock_timeout` and `idle_in_transaction_session_timeout` among them. Check
+  the setting's row before relying on it.
 
 ## 4. Verify
 
@@ -91,7 +91,7 @@ of the serenedb-docs skill.
 
 ## 5. Traps
 
-- `serened psql` runs SQL in a client-side engine. Use real `psql` or a
+- `serenedb psql` runs SQL in a client-side engine. Use real `psql` or a
   driver to see server behaviour.
 - On releases 26.09.2 and older, client pages carry the mistakes listed in the
   errata of the serenedb-docs skill.

@@ -31,7 +31,7 @@ npx skills add serenedb/agent-skills
 | `serenedb-setup` | Installing, running, connecting, configuring and securing a server, and enabling the MCP endpoint |
 | `serenedb-sql` | Porting PostgreSQL SQL, the differences that fail quietly, transactions and settings, introspection and slow queries |
 | `serenedb-query` | Running SQL on a server with the right defaults: checked first, read-only unless you ask, bounded output |
-| `serenedb-files` | Inspecting, profiling and converting data files locally with `serened shell`, before loading them |
+| `serenedb-files` | Inspecting, profiling and converting data files locally with `serenedb shell`, before loading them |
 | `serenedb-apps` | Application code: drivers, ORMs, parameters for decimals and vectors, bulk loads from code, search and RAG with langchain-serenedb |
 | `serenedb-observability` | SereneDB as an OpenTelemetry backend: OTLP ingest, the otel tables, log, trace and metric queries, Grafana, retention |
 | `serenedb-ops` | Backups, restores, upgrades, monitoring, logs, limits and index maintenance on a running server |
@@ -39,8 +39,8 @@ npx skills add serenedb/agent-skills
 ## How the skills use the docs
 
 The skills carry routes, checks and known pitfalls, not copies of the docs.
-The answers come from the documentation built into `serened`, which always
-matches the version you run:
+The answers come from the documentation built into the `serenedb` binary,
+which always matches the version you run:
 
 - **With a server:** its MCP tools, including `check_sql`, which plans a
   statement without running it. Enable them with an `?api=mcp` endpoint and
@@ -48,11 +48,11 @@ matches the version you run:
 
   ```bash
   serened ./data --listen 'postgres://127.0.0.1:7890,http://127.0.0.1:8080?api=mcp'
-  claude mcp add --transport http serenedb http://127.0.0.1:8080/_mcp \
+  claude mcp add --transport http serenedb http://127.0.0.1:8080/mcp \
     --header "Authorization: Basic $(printf 'postgres:' | base64)"
   ```
 
-- **With only the binary:** `serened shell` reads the same docs offline
+- **With only the binary:** `serenedb shell` reads the same docs offline
   through `sdb_docs` and `.docs`.
 - **Before you install anything:** the plugin also registers the hosted docs
   search at `https://api.serenedb.com/mcp`, which follows the published site.
@@ -61,10 +61,10 @@ matches the version you run:
 
 ```bash
 python3 tools/lint.py                                    # front matter, sizes, references, manifests
-python3 tools/check_docs.py --serened /path/to/serened   # every cited page, errata row, object and lookup
+python3 tools/check_docs.py --serenedb /path/to/serenedb # every cited page, errata row, object and lookup
 python3 tools/check_probes.py --port 7890 \
   --http http://127.0.0.1:8080 --otel http://127.0.0.1:4318 \
-  --es http://127.0.0.1:9200 --serened /path/to/serened  # every server behaviour the skills state
+  --es http://127.0.0.1:9200 --serenedb /path/to/serenedb # every server behaviour the skills state
 claude plugin validate .
 claude plugin eval . --runs 2 --judge-model sonnet       # behavioral evals; these call a model
 ```
@@ -74,7 +74,7 @@ with Sonnet. Each case also has a `trigger` grader that reports whether the
 expected skill fired, and `negative-plain-postgres` checks that no SereneDB
 skill fires on a plain PostgreSQL question.
 
-`tools/check_docs.py` checks the skills against the docs of a real `serened`
+`tools/check_docs.py` checks the skills against the docs of a real `serenedb`
 build. A docs rename or a fixed page fails the check, so the skills never cite
 a page that moved or an error that is gone.
 

@@ -11,7 +11,7 @@ description: >-
   elasticsearch-py or other Elasticsearch clients at SereneDB or when a search
   query errors, is slow or finds nothing.
 license: Apache-2.0
-compatibility: Checking plans needs a serened server; lookups also work through serened shell or the hosted docs search.
+compatibility: Checking plans needs a serened server; lookups also work through serenedb shell or the hosted docs search.
 ---
 
 # Search on SereneDB
@@ -48,7 +48,6 @@ the docs:
 ```sql
 CREATE TEXT SEARCH DICTIONARY <dict> AS split_text(case := 'lower') WITH (frequency, position, norm);
 CREATE INDEX <idx> ON <table> USING inverted (<key>, <col> <dict>, <col2> <dict>);
-VACUUM (REFRESH_TABLE) <table>;
 SELECT <key>, BM25(<idx>.tableoid) AS score
 FROM <idx>
 WHERE <col> @@ '<words>' OR <col2> @@ '<words>'
@@ -64,25 +63,22 @@ The option list `(TEMPLATE = ..., ...)` of older releases fails since 26.09.2.
 Each rule names the page that owns it. Read that page before building on the
 rule.
 
-- **Query the index, not the table.** Write `FROM <index name>`. `@@`,
-  scorers, highlighting and `ts_dict_*` fail without it, and a vector kNN
-  against the base table answers from a full scan. Search tables are the
-  exception: they are their own index.
-  `sql/indexes/inverted/index.md#querying-an-inverted-index`
-- **New rows are invisible until the next refresh.** Deletes drop out of row
-  results at once, but `count(*)` over the index counts them until the
-  refresh. Run `VACUUM (REFRESH_TABLE) <table>` before judging results.
-  `sql/indexes/inverted/maintenance.md#visibility-and-the-refresh-model`
-- **The dictionary's feature flags decide what works.** `frequency` for
-  scoring, `position` for phrases, `offset` for stored highlight offsets,
-  `norm` for `lm_*` and `dfi`, which score 0 without it.
+- **A vector kNN against the base table uses the index too** and returns the
+  same approximate neighbours. The pages say it scans the table for exact
+  distances. Set `sdb_ann_force_exact` when exact neighbours matter.
+  `sql/indexes/inverted/vector-search.md` and the errata of the serenedb-docs
+  skill
+- **The dictionary's feature flags decide how matches rank.** Without
+  `frequency` every match scores the same, and without `norm` BM25 ignores
+  document length. Phrases without `position` run slower, and fail on a view
+  index that does not keep the text.
   `sql/statements/create_text_search_dictionary/index.md#feature-flags` and
-  `sql/functions/search/scoring.md#requirements`
+  `sql/indexes/inverted/full-text-search.md#phrases-without-positions`
 - **No dictionary means verbatim.** A column without one matches whole values,
   case-sensitively. `sql/indexes/inverted/index.md#operator-classes-and-fields`
 - **A bare string after `@@` is an OR of its tokens.** Use `plainto_tsquery`
   or `ts_all` for AND, and `websearch_to_tsquery` for search-box input.
-  `sql/indexes/inverted/full-text-search.md#term-and-phrase-search`
+  `sql/indexes/inverted/full-text-search.md`
 - **Repeat an indexed expression exactly**, casts and parentheses included.
   `sql/indexes/inverted/modeling.md#indexing-expressions`
 - **One scorer per index scan.** Each scorer takes `<index>.tableoid` from the
@@ -90,11 +86,10 @@ rule.
 - **Pattern functions skip analysis.** `ts_like`, `ts_starts_with` and
   `ts_regexp` match stored terms, so normalize the pattern yourself. A leading
   `%` walks the whole term dictionary; infix search wants a wildcard or sparse
-  n-gram dictionary. `sql/functions/search/full-text.md#ts_likepattern`
+  n-gram dictionary. `sql/functions/search/full-text.md#ts_like`
 - **The vector operator must match the index metric:** `<->` l2, `<=>`
   cosine, `<#>` inner product, `<+>` l1. A mismatch still returns correct
-  distances, from a full scan of the index relation.
-  `sql/functions/vector.md#operators-metrics-and-the-ivf-index`
+  distances, from a full scan. `sql/functions/vector.md#choosing-a-metric`
 - **Indexes over views, files and Iceberg move only on `REINDEX INDEX`** or
   with `reindex_interval`. `sql/indexes/inverted/views.md#refreshing-the-index`
 - **One name, two meanings.** `<->`, `&&` and `ST_Intersects` mean different
@@ -124,8 +119,8 @@ Run `check_sql` on the final query and read the plan (references/plan.md):
   `ST_Distance_*` or a scorer means the index was not used. `check_sql` calls
   that Valid, and it fails at run time.
 - A `TOP_N` over a PROJECTION that computes a distance means the kNN reads
-  every row: the query names the base table or the operator does not match
-  the metric.
+  every row: the operator does not match the metric, or the query vector is
+  not cast to the column's type.
 
 When a query errors, look the message up in references/errors.md before
 searching.
