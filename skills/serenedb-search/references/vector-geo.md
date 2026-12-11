@@ -24,7 +24,8 @@
   and the kNN then skips the index and scans every row. Cast it,
   `$1::FLOAT[768]`. The serenedb-apps skill has the driver details.
 - **Embeddings.** `ai_embed()` returns `FLOAT[]`; cast it to the column's
-  `FLOAT[N]`, and use the same model for documents and queries.
+  `FLOAT[N]`, and use the same model for documents and queries. The
+  serenedb-ai skill covers the provider, long runs and RAG.
   `sql/functions/ai.md`
 
 ## Hybrid

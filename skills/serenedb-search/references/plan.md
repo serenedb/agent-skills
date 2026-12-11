@@ -30,12 +30,20 @@ Signs the index was not used:
 - `@@`, a `*_matches(` call or `ST_Distance_*` left in a FILTER, a PROJECTION
   or a join condition above the scan;
 - a scorer left in a FILTER or PROJECTION;
-- a vector kNN planned as a `TOP_N` over a PROJECTION that computes the
-  distance: its operator does not match the index metric, the query vector is
-  not cast to the column's type or the query names a view;
+- a vector kNN with a `TOP_N` above its scan: it reads every row;
 - a `Column Filter` holding the predicate you meant to index. With `@@` inside,
   the query fails at run time. This happens when `@@` is ORed with a condition
   the index cannot serve, such as equality on an analyzed column.
+
+A `TOP_N` above the scan of a kNN has these causes:
+
+| What stands under the `TOP_N` | Cause |
+|---|---|
+| a PROJECTION that computes the distance | the operator does not match the index metric, or the column has no `hnsw` or `ivf` in the index |
+| the same | the query vector is not cast to the column's type, or it comes from a CTE or a subquery |
+| the same | the query names a view instead of its index |
+| a scan with `Exact:` | the `ORDER BY` has a second key or an expression around the distance, such as `1 - distance` or `round(...)` |
+| the same | the query joins another table or filters with `IN (SELECT ...)` before the `LIMIT` |
 
 `Top: k, optimized` needs `optimize_top_k` on the table, or on the index for a
 view. It also needs `ORDER BY <scorer> DESC LIMIT k` with a scorer that can use

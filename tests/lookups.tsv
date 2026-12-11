@@ -33,3 +33,13 @@ list files in s3 bucket	data/object-storage/index.md	3
 install serenedb	get-started/quick-start.md	3
 mcp endpoint	integrations/coding-agents.md	3
 grant select on table	sql/statements/grant/index.md	3
+generate text with a model	sql/functions/ai.md	3
+classify rows with a language model	sql/functions/ai.md	3
+embedding model	sql/functions/ai.md	3
+ollama	sql/functions/ai.md	3
+measure retrieval recall	cookbook/search/rag-evaluation.md	3
+recall@k MRR nDCG	cookbook/search/rag-evaluation.md	3
+explain a BM25 score	sql/functions/search/scoring.md	3
+boost a field	cookbook/search/boosting.md,sql/functions/search/scoring.md,sql/functions/search/full-text.md	3
+split text into sentences	sql/functions/search/tokenizers/split_text.md	3
+numeric precision default	sql/data_types/numeric.md	3

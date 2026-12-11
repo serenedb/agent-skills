@@ -9,7 +9,8 @@ description: >-
   existing Elasticsearch clients such as elasticsearch-py. Use it when adding
   search to a SereneDB table or when porting Elasticsearch or PostgreSQL
   full-text search (tsvector, ts_rank, GIN). Use it when a search query
-  errors, is slow or finds nothing.
+  errors, is slow or finds nothing, and when its results come in the wrong
+  order and relevance needs tuning.
 license: Apache-2.0
 compatibility: Checking plans needs a serened server or serenedb shell; lookups also work through the hosted docs search.
 ---
@@ -67,6 +68,11 @@ rule.
 - **A vector kNN is approximate** through the table and through its index.
   Set `sdb_ann_force_exact` when exact neighbours matter.
   `sql/indexes/inverted/vector-search.md#k-nearest-neighbor-knn`
+- **The vector index serves one shape:** `ORDER BY <distance> LIMIT k` over one
+  table, with a constant, a parameter or an `ai_embed` call as the query vector.
+  A join, a second sort key or `1 - distance` makes it read every row, and so
+  does a vector from a CTE or a subquery. Do the rest in an outer query.
+  `sql/functions/vector.md`
 - **Query a view's index by its name.** A table answers through its own name
   too. A view does not read its own index: a kNN through the view computes
   every distance, and `@@` fails unless the table under the view is indexed.
@@ -105,6 +111,10 @@ rule.
 - **One scorer per index scan.** It takes the `tableoid` of the table or index
   that the same subquery reads. Over a table, that subquery also needs a
   search predicate. `sql/functions/search/scoring.md#requirements`
+- **A filter on an indexed column adds to the score.** With
+  `category IN ('a', 'b')` the rows of the rarer category move up. Write
+  `(<filter>)::score(NULL)` to keep it out of the ranking.
+  `sql/functions/search/scoring.md#scorescorer`
 - **Pattern functions skip analysis.** `ts_like`, `ts_starts_with` and
   `ts_regexp` match stored terms, so normalize the pattern yourself. A leading
   `%` walks the whole term dictionary; infix search wants a wildcard or sparse
@@ -146,19 +156,40 @@ plan (references/plan.md):
 - `@@`, a geo predicate or a scorer that is left in a `Column Filter` or in an
   operator above the scan means the index was not used. `check_sql` calls that
   Valid, and it fails at run time.
-- A `TOP_N` over a PROJECTION that computes a distance means the kNN reads
-  every row. The operator does not match the metric, the query vector is not
-  cast to the column's type or the query names a view instead of its index.
+- A `TOP_N` above the scan of a kNN means that it reads every row.
+  references/plan.md lists the causes.
 
 When a query errors, look the message up in references/errors.md before
 searching.
 
-## 5. Porting and neighbours
+## 5. Tune relevance
+
+Work in this order, and read references/relevance.md for each step:
+1. **Fix a query set.** Take 30 or more real queries and label the rows that
+   should come back for each.
+2. **Score the current query** on it, with recall@k, MRR or nDCG. This is the
+   baseline. `cookbook/search/rag-evaluation.md`
+3. **Diagnose the worst queries.** `ts_lexize` shows why a row does not match,
+   and `ts_explain` why it ranks low.
+4. **Change one thing**, such as the weight of a field, and score again.
+
+A field gets its weight in the query, with `^`:
+
+```sql
+WHERE <title> @@ (plainto_tsquery($1) ^ 3) OR <body> @@ plainto_tsquery($1)
+```
+
+One `BM25` call scores the whole `WHERE`. It takes a `tableoid` and no column,
+so there is no score per field to add up. `cookbook/search/boosting.md`
+
+## 6. Porting and neighbours
 
 - **PostgreSQL full-text search:** references/postgres-fts.md.
 - **Elasticsearch** queries, analyzers and aggregations:
   references/elasticsearch.md.
 - **Vector, hybrid and geo:** references/vector-geo.md.
+- **Embeddings, reranking with a model and answers over documents:** the
+  serenedb-ai skill.
 - **Indexing data in files, lakes or other databases:** the serenedb-data
   skill, then `sql/indexes/inverted/views.md`.
 
@@ -168,6 +199,7 @@ searching.
 - references/reference-map.md: reading order per task in the reference pages
 - references/analysis.md: which template page to read for which data and query
 - references/plan.md: EXPLAIN markers of inverted index scans
+- references/relevance.md: measuring, diagnosing and changing a ranking
 - references/errors.md: error messages and the page that explains each
 - references/postgres-fts.md: PostgreSQL full-text habits and their replacements
 - references/elasticsearch.md: Elasticsearch vocabulary and where it lands

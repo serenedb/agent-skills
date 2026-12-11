@@ -1,6 +1,7 @@
 # Names the skills tell agents to resolve with describe_object or sdb_docs.object().
 ts_phrase
 ts_lexize
+ts_tokenize
 ts_like
 ts_starts_with
 ts_regexp
@@ -22,6 +23,18 @@ ST_Distance_Centroid
 ST_Distance_Between
 ST_Distance_Sphere
 ai_embed
+ai_generate
+ai_classify
+ai_classify_labels
+ai_extract
+ai_filter
+ai_score
+ai_rerank
+ai_translate
+ai_redact
+ai_agg
+ai_similarity
+ai_system_one
 cosine_distance
 l2_distance
 read_parquet
@@ -31,6 +44,7 @@ CREATE INDEX
 CREATE TEXT SEARCH DICTIONARY
 VACUUM
 CREATE SERVER
+CREATE SECRET
 COPY
 SET
 GRANT
@@ -39,14 +53,24 @@ sdb_ivf_search_nprobe
 sdb_hnsw_ef_search
 sdb_ann_rescore_width
 sdb_ann_force_exact
+sdb_ai_text_default_secret
+sdb_ai_embedding_default_secret
+sdb_ai_allow_insecure_endpoint
+sdb_ai_throw_on_error
+sdb_ai_max_api_calls_per_query
+sdb_ai_max_concurrent_requests
 integer_division
 current_setting
+set_config
 pg_typeof
 strftime
 strptime
 regexp_matches
 format
 json_extract
+json_keys
+split_text
+quantile_cont
 sdb_tables
 sdb_indexes
 .docs

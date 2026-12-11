@@ -17,7 +17,7 @@ SELECT :'LAST_ERROR_MESSAGE';
 -- syntax error at or near "("
 
 -- probe: bare-string-is-or-plainto-is-and
--- backs: skills/serenedb-search/SKILL.md
+-- backs: skills/serenedb-search/SKILL.md, skills/serenedb-observability/SKILL.md
 CREATE TEXT SEARCH DICTIONARY probe_en AS split_text(case := 'lower') WITH (frequency, norm);
 CREATE TABLE s (id INT PRIMARY KEY, body TEXT);
 CREATE INDEX s_idx ON s USING inverted (id, body probe_en);
@@ -102,7 +102,7 @@ SELECT :'LAST_ERROR_MESSAGE';
 -- access method "gin" does not exist
 
 -- probe: feature-flags
--- backs: skills/serenedb-search/SKILL.md
+-- backs: skills/serenedb-search/SKILL.md, skills/serenedb-search/references/relevance.md, skills/serenedb-review/SKILL.md
 CREATE TEXT SEARCH DICTIONARY no_frequency AS split_text(case := 'lower');
 CREATE TEXT SEARCH DICTIONARY no_norm AS split_text(case := 'lower') WITH (frequency);
 CREATE TABLE fa (id INT PRIMARY KEY, body TEXT);
@@ -120,7 +120,7 @@ SELECT string_agg(id::text, ',') FROM fb_idx WHERE body @@ ts_phrase('blue green
 -- 3
 
 -- probe: vector-knn-on-the-table-uses-the-index
--- backs: skills/serenedb-search/SKILL.md, skills/serenedb-search/references/plan.md, skills/serenedb-search/references/vector-geo.md
+-- backs: skills/serenedb-search/SKILL.md, skills/serenedb-search/references/plan.md, skills/serenedb-search/references/vector-geo.md, skills/serenedb-review/SKILL.md
 CREATE TABLE v (id INT PRIMARY KEY, emb FLOAT[3]);
 INSERT INTO v VALUES (1, [1, 0, 0]), (2, [0, 1, 0]), (3, [0, 0, 1]);
 CREATE INDEX v_idx ON v USING inverted (id, emb ivf (metric = 'l2'));
@@ -152,7 +152,7 @@ SELECT string_agg(id::text, ',') FROM (SELECT id FROM v ORDER BY emb <-> [1, 0, 
 -- 1
 
 -- probe: table-plan-filters
--- backs: skills/serenedb-search/SKILL.md, skills/serenedb-observability/SKILL.md
+-- backs: skills/serenedb-search/SKILL.md, skills/serenedb-observability/SKILL.md, skills/serenedb-review/SKILL.md
 CREATE TEXT SEARCH DICTIONARY probe_en AS split_text(case := 'lower') WITH (frequency, norm);
 CREATE TABLE st (id INT PRIMARY KEY, body TEXT, service TEXT);
 CREATE INDEX st_idx ON st USING inverted (id, body probe_en, service);
@@ -269,7 +269,7 @@ SELECT :'LAST_ERROR_MESSAGE';
 -- TSQUERY expression evaluated outside an `@@` match against an inverted-indexed column.
 
 -- probe: top-k-plan
--- backs: skills/serenedb-search/SKILL.md, skills/serenedb-search/references/plan.md, skills/serenedb-search/references/errors.md
+-- backs: skills/serenedb-search/SKILL.md, skills/serenedb-search/references/plan.md, skills/serenedb-search/references/errors.md, skills/serenedb-review/SKILL.md
 CREATE TEXT SEARCH DICTIONARY probe_en AS split_text(case := 'lower') WITH (frequency, norm);
 CREATE TABLE k (id INT PRIMARY KEY, body TEXT) WITH (optimize_top_k = 'bm25(1.2, 0.75)');
 CREATE INDEX k_idx ON k USING inverted (id, body probe_en);
@@ -277,11 +277,15 @@ CREATE INDEX k_idx ON k USING inverted (id, body probe_en);
 EXPLAIN SELECT id FROM k WHERE body @@ 'red' ORDER BY BM25(k.tableoid, 2.0, 0.75) DESC LIMIT 2;
 \o :probe_tmp/other.plan
 EXPLAIN SELECT id FROM k WHERE body @@ 'red' ORDER BY TFIDF(k.tableoid) DESC LIMIT 2;
+\o :probe_tmp/unlimited.plan
+EXPLAIN SELECT id FROM k WHERE body @@ 'red' ORDER BY BM25(k.tableoid) DESC;
 \o
 \set pruned_plan :probe_tmp '/pruned.plan'
 \set other_plan :probe_tmp '/other.plan'
+\set unlimited_plan :probe_tmp '/unlimited.plan'
 SELECT content LIKE '%Top: 2, optimized%' AND content LIKE '%Bounds: bm25(k1=1.2, b=0.75)%' FROM read_text(:'pruned_plan');
 SELECT content LIKE '%Top: 2%' AND content NOT LIKE '%optimized%' FROM read_text(:'other_plan');
+SELECT content LIKE '%ORDER_BY%' AND content NOT LIKE '%Top:%' FROM read_text(:'unlimited_plan');
 CREATE INDEX k_option ON k USING inverted (id, body probe_en) WITH (optimize_top_k = 'bm25(1.2, 0.75)');
 SELECT :'LAST_ERROR_MESSAGE';
 CREATE TEXT SEARCH DICTIONARY no_freq AS split_text() WITH (norm);
@@ -296,6 +300,7 @@ CREATE TABLE d (doc VARIANT);
 CREATE INDEX d_idx ON d USING inverted (doc);
 SELECT :'LAST_ERROR_MESSAGE';
 -- expect:
+-- t
 -- t
 -- t
 -- optimize_top_k is a table option
@@ -326,3 +331,183 @@ SELECT :'LAST_ERROR_MESSAGE';
 -- 4
 -- 6
 -- Column 'txt' uses a geo analyzer; must be JSON (GeoJSON) or GEOMETRY
+
+-- probe: weights-and-scores
+-- backs: skills/serenedb-search/SKILL.md, skills/serenedb-search/references/relevance.md
+CREATE TEXT SEARCH DICTIONARY probe_en AS split_text(case := 'lower') WITH (frequency, norm);
+CREATE TABLE r (id INT PRIMARY KEY, name TEXT, body TEXT, sales INT);
+CREATE INDEX r_idx ON r USING inverted (id, name probe_en, body probe_en);
+INSERT INTO r VALUES (1, 'Wireless headphones', 'Over ear', 900), (2, 'Cable', 'For wireless headphones and wired headphones', 1), (3, 'Cable for headphones', 'Headphones not included', 1);
+PREPARE best(text, int) AS SELECT string_agg(id::text, ',' ORDER BY s DESC) FROM (
+  SELECT id, BM25(r_idx.tableoid) AS s FROM r_idx WHERE name @@ (plainto_tsquery($1) ^ $2) OR body @@ plainto_tsquery($1));
+EXECUTE best('headphones', 1);
+EXECUTE best('headphones', 5);
+SELECT string_agg(id::text, ',' ORDER BY s DESC) FROM (SELECT id, BM25(r_idx.tableoid) * ln(2 + sales) AS s FROM r_idx WHERE name @@ 'headphones' OR body @@ 'headphones');
+SELECT count(DISTINCT s) FROM (
+  SELECT round(BM25(r_idx.tableoid)::numeric, 4) AS s FROM r_idx WHERE (name @@ 'headphones' OR body @@ 'headphones') AND id = 3
+  UNION ALL SELECT round(BM25(r_idx.tableoid)::numeric, 4) FROM r_idx WHERE (name @@ 'headphones' OR body @@ 'headphones')::merge('max') AND id = 3);
+SELECT count(*) FROM (SELECT id, BM25(r_idx.tableoid) FROM r_idx WHERE name @@ 'headphones' UNION ALL SELECT id, TFIDF(r_idx.tableoid) FROM r_idx WHERE body @@ 'headphones');
+SELECT count(*) FROM r_idx WHERE name @@ ('headphones'::TSQUERY ^ 3);
+SELECT count(*) FROM r_idx WHERE name @@ ('headphones' ^ 3);
+SELECT :'LAST_ERROR_MESSAGE' LIKE '%@@(VARCHAR, DOUBLE)%';
+SELECT BM25(name) FROM r_idx WHERE name @@ 'headphones';
+SELECT :'LAST_ERROR_MESSAGE' LIKE '%bm25(VARCHAR)%';
+SELECT count(*) FROM r_idx JOIN (SELECT 'headphones' AS text) q ON name @@ q.text;
+SELECT :'LAST_ERROR_MESSAGE';
+DROP TEXT SEARCH DICTIONARY probe_en;
+SELECT :'LAST_ERROR_MESSAGE';
+-- expect:
+-- 3,2,1
+-- 3,1,2
+-- 1,3,2
+-- 2
+-- 4
+-- 2
+-- t
+-- t
+-- TSQUERY expression evaluated outside an `@@` match against an inverted-indexed column.
+-- cannot drop text search dictionary probe_en because other objects depend on it
+
+-- probe: score-once-per-query
+-- backs: skills/serenedb-search/references/relevance.md, skills/serenedb-ai/references/rag.md
+CREATE TEXT SEARCH DICTIONARY probe_en AS split_text(case := 'lower') WITH (frequency, norm);
+CREATE TABLE d (id INT PRIMARY KEY, body TEXT);
+CREATE INDEX d_idx ON d USING inverted (id, body probe_en);
+INSERT INTO d VALUES (1, 'refund policy'), (2, 'shipping times'), (3, 'refund and shipping');
+CREATE TABLE queries AS SELECT * FROM (VALUES (1, 'refund policy'), (2, 'shipping')) q(qid, text);
+CREATE TABLE runs (qid INT, doc_id INT, rank INT);
+SELECT qid, id FROM queries, LATERAL (SELECT id FROM d_idx WHERE body @@ plainto_tsquery(text) LIMIT 10);
+SELECT :'LAST_ERROR_MESSAGE';
+PREPARE run(int, text) AS INSERT INTO runs SELECT $1, id, ROW_NUMBER() OVER (ORDER BY s DESC) FROM (
+  SELECT id, BM25(d_idx.tableoid) AS s FROM d_idx WHERE body @@ plainto_tsquery($2) ORDER BY s DESC LIMIT 10);
+SELECT format('EXECUTE run(%s, %L)', qid, text) FROM queries \gexec
+SELECT string_agg(concat_ws(':', qid, doc_id, rank), ' ' ORDER BY qid, rank) FROM runs;
+-- expect:
+-- TSQUERY expression evaluated outside an `@@` match against an inverted-indexed column.
+-- 1:1:1 2:2:1 2:3:2
+
+-- probe: filters-add-to-the-score
+-- backs: skills/serenedb-search/SKILL.md, skills/serenedb-search/references/relevance.md
+CREATE TEXT SEARCH DICTIONARY probe_en AS split_text(case := 'lower') WITH (frequency, norm);
+CREATE TABLE f (id INT PRIMARY KEY, name TEXT, cat TEXT);
+CREATE INDEX f_idx ON f USING inverted (id, name probe_en, cat);
+INSERT INTO f VALUES (1, 'running shoes', 'shoes'), (2, 'shoes', 'shoes'), (3, 'boots', 'shoes'), (4, 'socks for running and for shoes of every kind', 'socks');
+SELECT string_agg(id::text, ',' ORDER BY s DESC) FROM (SELECT id, BM25(f_idx.tableoid) AS s FROM f_idx WHERE name @@ 'running shoes');
+SELECT string_agg(id::text, ',' ORDER BY s DESC) FROM (SELECT id, BM25(f_idx.tableoid) AS s FROM f_idx WHERE name @@ 'running shoes' AND cat IN ('shoes', 'socks'));
+SELECT string_agg(id::text, ',' ORDER BY s DESC) FROM (SELECT id, BM25(f_idx.tableoid) AS s FROM f_idx WHERE name @@ 'running shoes' AND (cat IN ('shoes', 'socks'))::score(NULL));
+SELECT id, round(BM25(f_idx.tableoid)::numeric, 4) = round(ts_explain(f_idx.tableoid)['value']::numeric, 4) FROM f_idx WHERE name @@ 'running shoes' AND (id = 4)::score(NULL);
+SELECT ts_explain(f_idx.tableoid) FROM f_idx WHERE name @@ 'running shoes';
+SELECT :'LAST_ERROR_MESSAGE';
+-- expect:
+-- 1,4,2
+-- 4,1,2
+-- 1,4,2
+-- 4|t
+-- ts_explain() requires a scorer function on the same index in the query
+
+-- probe: a-question-matches-any-word
+-- backs: skills/serenedb-ai/references/rag.md
+CREATE TEXT SEARCH DICTIONARY probe_en AS split_text(case := 'lower') WITH (frequency, position, norm);
+CREATE TABLE c (id INT PRIMARY KEY, body TEXT);
+CREATE INDEX c_idx ON c USING inverted (id, body probe_en);
+INSERT INTO c VALUES (1, 'A refund takes five days'), (2, 'Opening hours');
+PREPARE any_word AS SELECT string_agg(id::text, ',') FROM c_idx WHERE body @@ ts_tokenize($1);
+PREPARE all_words AS SELECT string_agg(id::text, ',') FROM c_idx WHERE body @@ plainto_tsquery($1);
+EXECUTE any_word('How long does a refund take?');
+EXECUTE all_words('How long does a refund take?');
+EXECUTE any_word('ts_like(''%'')');
+-- expect:
+-- 1
+-- <null>
+-- <null>
+
+-- probe: split-markdown-into-chunks
+-- backs: skills/serenedb-ai/SKILL.md, skills/serenedb-ai/references/rag.md
+SELECT part, coalesce(heading || ': ', '') || replace(body, E'\n', ' / ') FROM (
+  SELECT part, body, last_value(CASE WHEN body LIKE '#%' THEN ltrim(body, '# ') END IGNORE NULLS) OVER (ORDER BY part) AS heading
+  FROM unnest(split_text(E'Intro.\n\n## Refunds\n\nWithin 14 days.\nAsk first.\n', break := 'paragraph')) WITH ORDINALITY AS c(body, part)) p
+WHERE body NOT LIKE '#%' ORDER BY part;
+SELECT part, body FROM unnest(split_text('One thing. Another one.', break := 'sentence')) WITH ORDINALITY AS c(body, part) ORDER BY part;
+SELECT regexp_split_to_array('One. Two.', '(?<=\.) ');
+SELECT :'LAST_ERROR_MESSAGE' LIKE '%invalid perl operator%';
+-- expect:
+-- 1|Intro.
+-- 3|Refunds: Within 14 days. / Ask first.
+-- 1|One thing.
+-- 2|Another one.
+-- t
+
+-- probe: codes-in-a-text-dictionary
+-- backs: skills/serenedb-review/SKILL.md
+CREATE TEXT SEARCH DICTIONARY probe_en AS split_text(case := 'lower') WITH (frequency);
+CREATE TABLE sk (id INT PRIMARY KEY, analyzed TEXT, verbatim TEXT);
+CREATE INDEX sk_idx ON sk USING inverted (id, analyzed probe_en, verbatim);
+INSERT INTO sk SELECT i, 'RS-100-' || c, 'RS-100-' || c FROM (VALUES (1, 'BL'), (2, 'RD')) v(i, c);
+SELECT ts_lexize('probe_en', 'RS-100-BL');
+SELECT string_agg(id::text, ',' ORDER BY id) FROM sk_idx WHERE analyzed @@ 'RS-100-BL';
+SELECT string_agg(id::text, ',' ORDER BY id) FROM sk_idx WHERE verbatim @@ 'RS-100-BL';
+SELECT id FROM sk_idx WHERE analyzed @@ plainto_tsquery('probe_en', 'RS-100-BL');
+SELECT :'LAST_ERROR_MESSAGE' LIKE 'No function matches%plainto_tsquery%';
+-- expect:
+-- {rs,100,bl}
+-- 1,2
+-- 1
+-- t
+
+-- probe: a-vector-column-without-an-operator-class
+-- backs: skills/serenedb-review/SKILL.md, skills/serenedb-docs/references/errata.md, skills/serenedb-search/references/plan.md
+CREATE TABLE vc (id INT PRIMARY KEY, loose FLOAT[], fixed FLOAT[3]);
+CREATE INDEX vc_plain ON vc USING inverted (id, loose, fixed);
+INSERT INTO vc VALUES (1, [1, 0, 0], [1, 0, 0]), (2, [1, 0], [0, 1, 0]);
+\o :probe_tmp/plain.plan
+EXPLAIN SELECT id FROM vc ORDER BY fixed <=> [1, 0, 0]::FLOAT[3] LIMIT 1;
+\o
+\set plain_plan :probe_tmp '/plain.plan'
+SELECT content LIKE '%TOP_N%' AND content NOT LIKE '%Score:%' FROM read_text(:'plain_plan');
+SELECT id FROM vc ORDER BY loose <=> [1, 0, 0]::FLOAT[] LIMIT 1;
+SELECT :'LAST_ERROR_MESSAGE' LIKE '%list dimensions must be equal%';
+CREATE INDEX vc_hnsw ON vc USING inverted (id, loose hnsw (metric = 'cosine'));
+SELECT :'LAST_ERROR_MESSAGE';
+-- expect:
+-- t
+-- t
+-- Column 'loose' must be FLOAT[N] to use the 'hnsw' opclass, not FLOAT[]
+
+-- probe: fixed-at-creation
+-- backs: skills/serenedb-review/SKILL.md
+CREATE TABLE fx (id INT PRIMARY KEY, stock INT);
+CREATE INDEX fx_idx ON fx USING inverted (id, stock);
+ALTER TABLE fx SET (optimize_top_k = 'bm25(1.2, 0.75)');
+SELECT :'LAST_ERROR_MESSAGE';
+ALTER TABLE fx SET (row_group_size = 20480);
+SELECT :'LAST_ERROR_MESSAGE';
+ALTER TABLE fx SET (block_size = 65536);
+SELECT :'LAST_ERROR_MESSAGE';
+ALTER TABLE fx ALTER COLUMN stock TYPE BIGINT;
+SELECT :'LAST_ERROR_MESSAGE';
+-- expect:
+-- option "optimize_top_k" cannot be changed with ALTER TABLE
+-- option "row_group_size" cannot be changed with ALTER TABLE
+-- option "block_size" cannot be changed with ALTER TABLE
+-- Cannot change the type of column "stock": index "fx_idx" depends on it
+
+-- probe: a-plan-needs-more-than-one-row
+-- backs: skills/serenedb-review/SKILL.md
+CREATE TEXT SEARCH DICTIONARY probe_en AS split_text(case := 'lower') WITH (frequency);
+CREATE TABLE o (id INT PRIMARY KEY, sku TEXT);
+CREATE INDEX o_idx ON o USING inverted (id, sku probe_en);
+INSERT INTO o VALUES (1, 'RS-100-BL');
+\o :probe_tmp/one.plan
+EXPLAIN SELECT id FROM o WHERE sku = 'RS-100-BL';
+\o
+INSERT INTO o VALUES (2, 'RS-100-RD');
+\o :probe_tmp/two.plan
+EXPLAIN SELECT id FROM o WHERE sku = 'RS-100-BL';
+\o
+\set one_plan :probe_tmp '/one.plan'
+\set two_plan :probe_tmp '/two.plan'
+SELECT content LIKE '%Filter%' FROM read_text(:'one_plan');
+SELECT content LIKE '%Column Filter: sku = %' FROM read_text(:'two_plan');
+-- expect:
+-- f
+-- t

@@ -57,7 +57,7 @@ under `cookbook/search/`. The shared setup most early recipes use is on
 | an index kept fresh over Iceberg | `cookbook/search/iceberg-insert-to-searchable.md` | `sql/indexes/inverted/views.md#refreshing-the-index` |
 | semantic or hybrid search | `cookbook/search/hybrid-search.md` | `sql/indexes/inverted/vector-search.md`, `sql/indexes/inverted/hybrid-search.md` |
 | vector or hybrid search over embeddings in Parquet files | `cookbook/search/vector-search-parquet.md` | `sql/indexes/inverted/external-data.md`, `sql/indexes/inverted/vector-search.md` |
-| measure retrieval quality: recall@k, MRR, nDCG | `cookbook/search/rag-evaluation.md` | `sql/indexes/inverted/vector-search.md#quantization` |
+| measure retrieval quality: recall@k, MRR, nDCG (order of work in references/relevance.md) | `cookbook/search/rag-evaluation.md` | `sql/indexes/inverted/vector-search.md#quantization` |
 | more like this, deduplication | `cookbook/search/similar-documents.md` | `sql/functions/search/tokenizers/minhash.md` |
 
 ## Tasks with no recipe

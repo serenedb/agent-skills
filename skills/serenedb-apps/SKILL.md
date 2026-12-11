@@ -126,6 +126,8 @@ exact messages.
   with no refresh step. A `REPEATABLE READ` transaction, the default, doesn't
   see what others commit after its first statement.
   `sql/indexes/inverted/maintenance.md#visibility`
+- **RAG without a framework** can run in SQL from the split to the answer: the
+  serenedb-ai skill.
 - `langchain-serenedb` wraps the same features as a LangChain vector store.
   Use the release that matches the server's: an older server raises
   `UnsupportedServerVersionError`. See the version check in
