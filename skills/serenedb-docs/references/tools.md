@@ -26,13 +26,18 @@ The values of `kind`:
 
 Pages `read_doc` cuts, to be read by section:
 
-| Directory | Pages |
-|---|---|
-| `compatibility/` | `core-sql-compatibility.md` |
-| `reference/` | `settings.md`, `sql/functions/date-and-time.md` |
-| `sql/functions/` | `list.md`, `text.md`, `aggregates/index.md`, `metadata.md`, `geometry.md`, `utility.md` |
-| `sql/functions/search/` | `full-text.md`, `scoring.md` |
-| `sql/statements/` | `copy/index.md` |
+- `compatibility/core-sql-compatibility.md`
+- `reference/settings.md`
+- `reference/sql/functions/date-and-time.md`
+- `sql/functions/aggregates/index.md`
+- `sql/functions/geometry.md`
+- `sql/functions/list.md`
+- `sql/functions/metadata.md`
+- `sql/functions/search/full-text.md`
+- `sql/functions/search/scoring.md`
+- `sql/functions/text.md`
+- `sql/functions/utility.md`
+- `sql/statements/copy/index.md`
 
 ## The same through SQL
 
