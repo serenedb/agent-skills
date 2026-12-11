@@ -69,7 +69,7 @@ this one carries the routes and the checks.
 | what is running | `SELECT pid, usename, datname, state, query FROM pg_stat_activity` |
 | cancel or end a session | `pg_cancel_backend(pid)` cancels the statement; `pg_terminate_backend(pid)` closes the connection |
 | memory by component | `sdb_memory()`, see `sql/functions/metadata.md` by section |
-| database sizes | `PRAGMA database_size`, see `configuration/pragmas.md` |
+| database sizes | `PRAGMA database_size`, see `reference/settings.md` |
 
 Watch `num_failed_cleanups` and `num_failed_consolidations` per table, and
 `num_docs` against `num_live_docs` for the backlog of deleted documents.

@@ -25,19 +25,19 @@ skill; this one says what to check in code.
 
 - Port `7890`, user `postgres`, database `postgres`. Pass all three: drivers
   default to port 5432, the operating-system user and a database named after
-  it. `clients/index.md` lists the checked drivers and versions.
+  it. `integrations/index.md` lists the checked drivers and versions.
 - A remote or containerised server needs a role password; the serenedb-setup
   skill covers logins.
 
 | Stack | Page |
 |---|---|
-| Python, psycopg 3 or psycopg2 | `clients/python.md`, down to its differences from PostgreSQL |
-| Java, JDBC | `clients/java.md`, down to its differences from PostgreSQL |
-| Node.js, node-postgres | `clients/javascript.md` |
-| C++, C#, Rust, R | `clients/cpp.md`, `clients/csharp.md`, `clients/rust.md`, `clients/r.md` |
-| LangChain | `clients/langchain-serenedb/index.md`, section 5 below |
-| Elasticsearch client libraries | `clients/elasticsearch-api.md`, and the Elasticsearch reference of the serenedb-search skill |
-| Grafana and SQL IDEs | `clients/grafana.md`, `clients/dbeaver.md`, `clients/datagrip.md` |
+| Python, psycopg 3 or psycopg2 | `integrations/drivers/python.md`, down to its differences from PostgreSQL |
+| Java, JDBC | `integrations/drivers/java.md`, down to its differences from PostgreSQL |
+| Node.js, node-postgres | `integrations/drivers/javascript.md` |
+| C++, C#, Rust, R | `integrations/drivers/cpp.md`, `integrations/drivers/csharp.md`, `integrations/drivers/rust.md`, `integrations/drivers/r.md` |
+| LangChain | `integrations/langchain/index.md`, section 5 below |
+| Elasticsearch client libraries | `integrations/elasticsearch-api.md`, and the Elasticsearch reference of the serenedb-search skill |
+| Grafana and SQL IDEs | `integrations/grafana.md`, `integrations/sql-clients/dbeaver.md`, `integrations/sql-clients/datagrip.md` |
 
 ## 2. What the drivers rely on that SereneDB lacks
 
@@ -91,11 +91,11 @@ has the per-driver matrix and the exact messages.
   then parameterize the user input: `WHERE body @@ plainto_tsquery(%s)` or
   `websearch_to_tsquery(%s)` for search boxes.
 - `langchain-serenedb` wraps the same features as a LangChain vector store:
-  `clients/langchain-serenedb/engine.md`,
-  `clients/langchain-serenedb/vector-store.md`,
-  `clients/langchain-serenedb/hybrid-search.md`,
-  `clients/langchain-serenedb/filtering.md`,
-  `clients/langchain-serenedb/faq.md`. Use the release that matches the
+  `integrations/langchain/engine.md`,
+  `integrations/langchain/vector-store.md`,
+  `integrations/langchain/hybrid-search.md`,
+  `integrations/langchain/filtering.md`,
+  `integrations/langchain/faq.md`. Use the release that matches the
   server's; see the errata of the serenedb-docs skill.
 
 ## 6. Verify in the app's own driver

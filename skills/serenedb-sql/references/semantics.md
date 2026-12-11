@@ -5,7 +5,7 @@ serenedb-docs errata has the row.
 
 | Area | On SereneDB | Read |
 |---|---|---|
-| identifiers | unquoted names fold to lowercase; quoted names are case-sensitive on server tables | `compatibility/keywords_and_identifiers.md` |
+| identifiers | unquoted names fold to lowercase; quoted names are case-sensitive on server tables | `reference/sql/identifiers-and-keywords.md` |
 | integer division | `/` truncates; `//` also divides integers | `compatibility/core-sql-compatibility.md#integer-division-operator-` |
 | float overflow | `1e308 * 10` is `Infinity`, where PostgreSQL raises an error | `compatibility/core-sql-compatibility.md#floating-point-arithmetic` |
 | NUMERIC | bare `NUMERIC` is `DECIMAL(38,10)`; division involving DECIMAL returns DOUBLE | `sql/data_types/numeric.md` |
@@ -27,4 +27,4 @@ serenedb-docs errata has the row.
 | isolation | repeatable read by default; READ COMMITTED refreshes per statement until the first DDL; SERIALIZABLE is refused | `sql/statements/transactions.md#isolation-level` |
 | savepoints and cursors | no `SAVEPOINT`, `DECLARE ... CURSOR` or `FETCH`; `LISTEN` and `NOTIFY` are refused | `compatibility/core-sql-compatibility.md` |
 | `SET` | plain `SET` of an engine option is GLOBAL; `sdb_` settings and `integer_division` stay in the session; `memory_limit` is global only | `sql/statements/set/index.md#scopes` |
-| timeouts | `statement_timeout` and `max_execution_time` cancel; `lock_timeout` and `idle_in_transaction_session_timeout` are accepted with a warning and ignored | `configuration/overview.md` |
+| timeouts | `statement_timeout` and `max_execution_time` cancel; `lock_timeout` and `idle_in_transaction_session_timeout` are accepted with a warning and ignored | `reference/settings.md` |

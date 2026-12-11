@@ -35,18 +35,18 @@ to watch.
 | Task | Pages, in order |
 |---|---|
 | read or inspect CSV | `data_import_and_export/csv/overview.md#parameters`, `data_import_and_export/csv/auto_detection.md`, `data_import_and_export/csv/reading_faulty_csv_files.md` |
-| read JSON | `data_import_and_export/json/loading_json.md`, `data_import_and_export/json/json_functions.md` |
-| read Parquet and its metadata | `data_import_and_export/parquet/overview.md#read_parquet-function`, `data_import_and_export/parquet/metadata.md` |
+| read JSON | `data/formats/json.md`, `data_import_and_export/json/json_functions.md` |
+| read Parquet and its metadata | `data/formats/parquet.md#read_parquet-function`, `data_import_and_export/parquet/metadata.md` |
 | many files, globs, Hive partitions | `data_import_and_export/multiple_files/overview.md#multi-file-reads-and-globs`, `data_import_and_export/partitioning/hive_partitioning.md` |
-| convert or write files | `data_import_and_export/parquet/overview.md#writing-to-parquet-files`, `sql/statements/copy/index.md#copy--to-options`, `data_import_and_export/partitioning/partitioned_writes.md` |
-| S3 and S3-compatible stores | `configuration/aws_credentials.md#which-credential-should-i-use`, `cookbook/network_cloud_storage/s3_import.md` |
+| convert or write files | `data/formats/parquet.md#writing-to-parquet-files`, `sql/statements/copy/index.md#copy--to-options`, `data_import_and_export/partitioning/partitioned_writes.md` |
+| S3 and S3-compatible stores | `configuration/aws_credentials.md#which-credential-should-i-use`, `data/object-storage/index.md` |
 | Google Cloud Storage | `configuration/google_cloud_credentials.md#which-credential-should-i-use`, `cookbook/network_cloud_storage/gcs_import.md` |
 | Azure | `configuration/azure_credentials.md#which-credential-should-i-use` |
 | HTTP | `cookbook/network_cloud_storage/http_import.md` |
 | secrets in general | `configuration/secrets_manager.md` |
 | Iceberg catalogs | `configuration/iceberg_authentication.md#which-method-should-i-use`, `cookbook/network_cloud_storage/biglake_iceberg.md`, `cookbook/search/iceberg-insert-to-searchable.md` |
 | Iceberg without a catalog | `cookbook/network_cloud_storage/s3_iceberg_import.md` |
-| PostgreSQL or ClickHouse | `sql/statements/create_server/index.md`, then `sql/statements/attach/postgres.md` for session-only use |
+| PostgreSQL or ClickHouse | `sql/statements/create_server/index.md`, then `integrations/databases/postgresql.md` for session-only use |
 | bulk load | `data_import_and_export/overview.md`, `data_import_and_export/insert.md`, `sql/statements/copy/index.md#copy--from` |
 | upserts | `sql/statements/insert/index.md`, `sql/statements/merge_into/index.md` |
 | export tables | `sql/statements/copy/index.md#copy--to-options` per table, `sql/statements/export_and_import_database/index.md` for a database; backups follow the serenedb-ops skill |

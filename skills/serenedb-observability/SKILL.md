@@ -74,7 +74,7 @@ mean to index must sit under `Index Filter`.
 
 ## 4. Dashboards
 
-Grafana connects with its PostgreSQL data source: `clients/grafana.md`. The
+Grafana connects with its PostgreSQL data source: `integrations/grafana.md`. The
 query builder is not supported, so write raw SQL from section 2. Grafana in a
 container is a remote client and needs a role with a password.
 

@@ -25,7 +25,7 @@ Start with `sql/indexes/inverted/migrating-from-elasticsearch.md`.
 ## Keeping Elasticsearch clients
 
 An `?api=es` listener serves a subset of the Elasticsearch REST API to
-existing clients: `clients/elasticsearch-api.md`. Before pointing code at it,
+existing clients: `integrations/elasticsearch-api.md`. Before pointing code at it,
 check the code against that page, because the differences fail per request:
 
 - writes are create-only: an existing ID answers 409, and there is no update,
@@ -36,5 +36,5 @@ check the code against that page, because the differences fail per request:
   `minimum_should_match` is 1.
 
 Anything outside the subset is SQL over the same tables:
-`clients/elasticsearch-api.md#indices-in-sql`. SQL writes must keep `_source`
+`integrations/elasticsearch-api.md#indices-in-sql`. SQL writes must keep `_source`
 in step with the columns, because the API returns `_source` as the document.

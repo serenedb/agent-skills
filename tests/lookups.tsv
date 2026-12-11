@@ -12,9 +12,9 @@ match operator	sql/functions/search/full-text.md	3
 a ^ factor boost	sql/functions/search/full-text.md,sql/functions/search/scoring.md	3
 index external data	sql/indexes/inverted/external-data.md,cookbook/search/indexing-external-data.md	3
 CREATE SERVER	sql/statements/create_server/index.md	3
-connect to postgresql database	sql/statements/create_server/index.md,sql/statements/attach/postgres.md,cookbook/database_integration/postgres.md	3
+connect to postgresql database	sql/statements/create_server/index.md,integrations/databases/postgresql.md	3
 read_csv parameters	data_import_and_export/csv/overview.md	3
-write parquet file	data_import_and_export/parquet/overview.md,cookbook/file_formats/parquet_export.md	3
+write parquet file	data/formats/parquet.md	3
 aws credentials	configuration/aws_credentials.md	3
 which credential should I use	configuration/aws_credentials.md,configuration/azure_credentials.md,configuration/google_cloud_credentials.md	3
 glob function to find filenames	data_import_and_export/multiple_files/overview.md	3

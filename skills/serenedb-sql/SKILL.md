@@ -45,7 +45,7 @@ has the rest.
 
 - **Identifiers.** Unquoted names fold to lowercase. Quoted names are
   case-sensitive on server tables: after `CREATE TABLE MyTable`,
-  `FROM "MyTable"` fails. `compatibility/keywords_and_identifiers.md`
+  `FROM "MyTable"` fails. `reference/sql/identifiers-and-keywords.md`
 - **NUMERIC and VARCHAR.** Bare `NUMERIC` is `DECIMAL(38,10)`, so declare
   precision and scale. Lengths in `VARCHAR(n)` are not enforced.
   `sql/data_types/numeric.md`, `sql/data_types/text.md`

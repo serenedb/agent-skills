@@ -71,7 +71,7 @@ alone reaches about 70 to 80%.
   version, so say so.
 - Pages over 40,000 characters come back cut, followed by their list of
   sections. Read the section you need instead. Today that applies to
-  `configuration/overview.md`, `sql/functions/list.md`,
+  `reference/settings.md`, `sql/functions/list.md`,
   `sql/functions/text.md`, `sql/functions/aggregates/index.md`,
   `sql/functions/search/full-text.md`, `sql/functions/search/scoring.md`,
   `compatibility/core-sql-compatibility.md`, `sql/functions/metadata.md`,

@@ -48,17 +48,17 @@ one collects the invariants and the routes.
 |---|---|
 | system requirements and install options | `installation/index.md`, then `installation/shell-script.md`, `installation/docker.md`, `installation/debian.md` or `installation/tarball.md` |
 | first steps | `quick-start.md` |
-| clients and drivers | `clients/index.md`, then `clients/psql.md` or a language page such as `clients/python.md`; application code is in the serenedb-apps skill |
+| clients and drivers | `integrations/index.md`, then `integrations/sql-clients/psql.md` or a language page such as `integrations/drivers/python.md`; application code is in the serenedb-apps skill |
 | the built-in clients | `clients/serened-psql.md`, `clients/serened-shell.md` |
-| GUI tools | `clients/dbeaver.md`, `clients/datagrip.md`, `clients/grafana.md` |
-| settings | `configuration/overview.md` by section, `sql/statements/set/index.md#scopes`, `configuration/pragmas.md` |
+| GUI tools | `integrations/sql-clients/dbeaver.md`, `integrations/sql-clients/datagrip.md`, `integrations/grafana.md` |
+| settings | `reference/settings.md` by section, `sql/statements/set/index.md#scopes` |
 | logging | `configuration/logging/index.md` |
 | security model and the first connection | `security/index.md` |
 | passwords, pg_hba and remote logins | `security/client_authentication.md` |
 | roles and privileges | `security/roles.md`, `security/privileges.md`, `security/role_membership.md`, `sql/statements/grant/index.md` |
 | the MCP endpoint for agents | `sql/functions/docs.md#documentation-for-ai-agents-over-mcp`, and the MCP reference of the serenedb-docs skill |
 | OpenTelemetry ingest | `data_import_and_export/opentelemetry.md#receiving-otlp-over-http`, then the serenedb-observability skill |
-| Elasticsearch clients | `clients/elasticsearch-api.md#enabling-the-api` |
+| Elasticsearch clients | `integrations/elasticsearch-api.md#enabling-the-api` |
 | limits and memory | `configuration/limits.md`, `cookbook/performance/environment.md` |
 | backups, monitoring, upgrades | the serenedb-ops skill |
 
