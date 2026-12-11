@@ -30,7 +30,7 @@ which feature flags each template supports. Preview any choice with
 | Query | Needs | Read |
 |---|---|---|
 | scoring | `frequency`, plus `norm` to weigh document length | `sql/functions/search/scoring.md#requirements` |
-| phrases and `##` | `position` | `sql/indexes/inverted/text-analysis.md#token-positions-and-feature-flags` |
+| phrases and `##` | `position`; without it they run slower, from the stored text | `sql/indexes/inverted/text-analysis.md#token-positions-and-feature-flags` |
 | stored highlight offsets | `offset` | `sql/functions/search/highlighting.md` |
 | prefix and type-ahead | edge n-grams, or `ts_starts_with` | `sql/functions/search/tokenizers/generate_ngrams.md` |
 | infix and `LIKE '%x%'` | a wildcard n-gram dictionary | `sql/functions/search/tokenizers/generate_wildcard_ngrams.md` |
@@ -40,5 +40,8 @@ which feature flags each template supports. Preview any choice with
 | fast multi-word matching | shingles | `sql/functions/search/tokenizers/generate_shingles.md` |
 | stopword removal and stemming | the stage pages | `sql/functions/search/tokenizers/remove_stopwords.md`, `sql/functions/search/tokenizers/stem_words.md` |
 
-Stage order matters: fold case and accents first, then filter stopwords and
-synonyms, then stem, then build n-grams. The split_text page walks through it.
+Stage order matters: fold case and accents first, then filter stopwords, then
+stem, and build n-grams last.
+`sql/functions/search/tokenizers/split_text.md#building-a-language-dictionary`
+walks through it. A synonym stage looks tokens up byte for byte, so put it
+before stemming or spell its map in stems.
