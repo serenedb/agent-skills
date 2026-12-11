@@ -30,6 +30,29 @@ SELECT string_agg(id::text, ',' ORDER BY id) FROM s_idx WHERE body @@ websearch_
 -- 1
 -- 1
 
+-- probe: a-word-without-tokens-empties-the-search
+-- backs: skills/serenedb-search/SKILL.md, skills/serenedb-search/references/features.md, skills/serenedb-search/references/postgres-fts.md, skills/serenedb-apps/SKILL.md, skills/serenedb-docs/references/errata.md
+CREATE TEXT SEARCH DICTIONARY probe_stop AS split_text(case := 'lower') | remove_stopwords(['the']) WITH (frequency, position);
+CREATE TABLE w (id INT PRIMARY KEY, body TEXT);
+CREATE INDEX w_idx ON w USING inverted (id, body probe_stop);
+INSERT INTO w VALUES (1, 'salt & pepper'), (2, 'the salt');
+SELECT count(*) FROM w WHERE body @@ websearch_to_tsquery('salt & pepper');
+SELECT count(*) FROM w WHERE body @@ websearch_to_tsquery('the salt');
+SELECT count(*) FROM w WHERE body @@ to_tsquery('the AND salt');
+SELECT count(*) FROM w WHERE body @@ plainto_tsquery('salt & pepper');
+SELECT count(*) FROM w WHERE body @@ plainto_tsquery('the salt');
+SELECT count(*) FROM w WHERE body @@ plainto_tsquery('"salt" ((& *');
+SELECT count(*) FROM w WHERE body @@ websearch_to_tsquery('salt "&"');
+SELECT :'LAST_ERROR_MESSAGE';
+-- expect:
+-- 0
+-- 0
+-- 0
+-- 1
+-- 2
+-- 2
+-- ts_phrase('&') produced no tokens after analysis
+
 -- probe: no-dictionary-is-verbatim
 -- backs: skills/serenedb-search/SKILL.md
 CREATE TABLE t (id INT PRIMARY KEY, tag TEXT);
@@ -182,6 +205,33 @@ SELECT count(*) FROM sv_idx WHERE body @@ 'red';
 -- t
 -- 1
 -- 2
+
+-- probe: file-view-index-returns-every-column
+-- backs: skills/serenedb-search/SKILL.md
+CREATE TEXT SEARCH DICTIONARY probe_en AS split_text(case := 'lower') WITH (frequency);
+\set file :probe_tmp '/logs.parquet'
+COPY (SELECT * FROM (VALUES (1, 'error', 'read timeout'), (2, 'info', 'served')) t(id, level, message)) TO :'file' (FORMAT parquet);
+CREATE VIEW fv AS SELECT * FROM read_parquet(:'file');
+CREATE INDEX fv_idx ON fv USING inverted (message probe_en);
+SELECT * FROM fv_idx WHERE message @@ 'timeout';
+-- expect:
+-- 1|error|read timeout
+
+-- probe: a-transaction-finds-its-own-rows
+-- backs: skills/serenedb-apps/SKILL.md, skills/serenedb-search/references/features.md
+CREATE TEXT SEARCH DICTIONARY probe_en AS split_text(case := 'lower') WITH (frequency);
+CREATE TABLE own (id INT PRIMARY KEY, body TEXT);
+CREATE INDEX own_idx ON own USING inverted (id, body probe_en);
+BEGIN;
+INSERT INTO own VALUES (1, 'red fox');
+SELECT count(*) FROM own WHERE body @@ 'fox';
+SELECT count(*) FROM own_idx WHERE body @@ 'fox';
+ROLLBACK;
+SELECT count(*) FROM own_idx WHERE body @@ 'fox';
+-- expect:
+-- 1
+-- 1
+-- 0
 
 -- probe: partial-index-filters-by-its-name
 -- backs: skills/serenedb-search/SKILL.md

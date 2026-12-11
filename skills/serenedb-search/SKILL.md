@@ -72,7 +72,9 @@ rule.
   every distance, and `@@` fails unless the table under the view is indexed.
   `sql/indexes/inverted/views.md`
 - **The index of a view over tables returns only the columns it stores.** An
-  indexed text or number column is not stored; list it in `INCLUDE`.
+  indexed text or number column is not stored; list it in `INCLUDE`. The index
+  of a plain view over files, a lake or an attached database reads the other
+  columns from the source and needs no `INCLUDE`.
   `sql/indexes/inverted/views.md#generic-views`
 - **A partial index filters only by its own name.** A query on the table
   returns the rows outside the index's `WHERE` too.
@@ -89,8 +91,13 @@ rule.
   or `ts_all` for AND. `sql/indexes/inverted/full-text-search.md`
 - **A string that is itself a query expression runs as one**, bound parameters
   included: `ts_like('%')` typed into a search box matches every row. Pass
-  search-box input through `websearch_to_tsquery`.
+  search-box input through `plainto_tsquery`, which takes any text.
   `sql/data_types/tsquery.md#query-text-in-a-string`
+- **`websearch_to_tsquery` finds nothing when one word has no tokens**, such as
+  the `&` in `salt & pepper` or a stop word the dictionary removes. A quoted
+  part without tokens raises an error. Use it when the search box needs quotes,
+  OR and minus, and take such words out of the input first. `to_tsquery` has
+  the same gap. `sql/functions/search/full-text.md#websearch_to_tsquery`
 - **Query an indexed expression with the same expression.** `concat(a, b)` for
   an indexed `a || b`, or a cast to another type, is a different one: `@@` on
   it fails and other predicates skip the index.

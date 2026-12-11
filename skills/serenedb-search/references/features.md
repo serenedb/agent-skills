@@ -64,8 +64,9 @@ under `cookbook/search/`. The shared setup most early recipes use is on
 
 | The user wants | Read |
 |---|---|
-| new rows to show up (they do at commit, with no refresh step) | `sql/indexes/inverted/maintenance.md#visibility` |
-| raw search-box input with AND, phrases and exclusion | `sql/functions/search/full-text.md#websearch_to_tsquery` |
+| new rows to show up (at once in the transaction that wrote them, at commit for the others, with no refresh step) | `sql/indexes/inverted/maintenance.md#visibility` |
+| raw search-box input | `sql/functions/search/full-text.md#plainto_tsquery` |
+| raw search-box input with phrases, OR and exclusion | `sql/functions/search/full-text.md#websearch_to_tsquery` and the rule on words without tokens in SKILL.md |
 | boolean composition | `sql/indexes/inverted/full-text-search.md#boolean-composition` |
 | type-ahead over the words of documents | `sql/functions/search/tokenizers/generate_ngrams.md` |
 | fast top k | `sql/indexes/inverted/ranking.md#top-k-queries-and-wand-pruning` |

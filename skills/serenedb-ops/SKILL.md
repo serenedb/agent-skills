@@ -26,9 +26,26 @@ server flag.
 - **A running server** backs up between `pg_backup_start` and
   `pg_backup_stop`, or through pgBackRest or a volume snapshot:
   `operations/backup.md`.
-  - Keep the session open between the two calls and store the `labelfile`
-    that `pg_backup_stop` returns: `operations/backup.md#taking-a-backup`.
-  - Schedule it as one script that holds the session while it copies.
+  - One superuser session has to stay open from start to stop, so copy from
+    inside it, and store the `labelfile` that `pg_backup_stop` returns:
+
+    ```bash
+    psql -X -q -At -h 127.0.0.1 -p 7890 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+    SELECT pg_backup_start('nightly');
+    \! rsync -a ./data/ ./backup/; echo $? > ./backup.exit
+    \o ./backup.label
+    SELECT labelfile FROM pg_backup_stop();
+    \o
+    SQL
+    ```
+
+  - The backup is good when psql exits with 0, `backup.label` is not empty and
+    the copy succeeded. Files may change or disappear during the copy: `rsync`
+    then exits with 24 and `tar` with 1, and both are fine.
+  - `pg_backup_start` fails while a tablespace you created exists. Snapshot all
+    the volumes in one operation instead, or stop the server and copy.
+  - Details: `operations/backup.md#taking-a-backup` and
+    `operations/backup.md#volume-snapshots`.
 - **A stopped server's data directory** can be copied whole. Stop the server
   with SIGTERM (it logs `received shutdown signal, beginning shut down sequence`),
   copy the whole directory, start it again. A server started on the copy
@@ -46,18 +63,23 @@ server flag.
 
 ## 2. Restore
 
-1. Start serened on a copy of the backup and keep the original untouched:
-   `serened <copy> --listen='postgres://127.0.0.1:<port>'`.
+1. Start serened on a copy of the backup and keep the original untouched. The
+   default port is 7890, so give the copy another one next to a live server:
+   `serened <copy> --listen='postgres://127.0.0.1:7891'`.
 2. **Write the `labelfile` text as `backup_label` in the copy first** when the
    backup was taken with `pg_backup_start`. The server cannot detect a missing
    label and may start on inconsistent data.
    `operations/backup.md#restoring`
 3. A second server on a directory in use stops with
    `the server directory is in use`; the lock of a dead process is released.
-4. Check what came back: `SELECT datname FROM pg_database`, then
-   `SELECT database_name, schema_name, table_name FROM sdb_tables() WHERE NOT internal`.
-   Then compare row counts of the main tables, and run one search query and
-   one vector query.
+4. Check what came back. Record these right before `pg_backup_start`, and have
+   the restore script run them again and compare. On a server that takes writes
+   the counts differ by the rows written in between:
+   - the databases: `SELECT datname FROM pg_database`
+   - the tables: `SELECT database_name, schema_name, table_name FROM sdb_tables() WHERE NOT internal`
+   - the row count of each main table
+   - the hits of one search query, `SELECT count(*) FROM <table> WHERE <col> @@ '<word>'`,
+     and the result of one vector query if the server has vectors
 
 ## 3. Upgrade
 

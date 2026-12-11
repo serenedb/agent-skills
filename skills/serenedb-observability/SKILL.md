@@ -24,8 +24,14 @@ set, what to query and what fails quietly.
 ## 1. Receive
 
 - Add an HTTP endpoint with `?api=otel` to the one `--listen` value, next to
-  the PostgreSQL endpoint. `&db=<name>` and `&schema=<name>` put the tables in
-  another database or schema and create it.
+  the PostgreSQL endpoint. 4318 is the port OTLP clients expect:
+
+  ```bash
+  serened ./data --listen 'postgres://127.0.0.1:7890,http://0.0.0.0:4318?api=otel'
+  ```
+
+  `&db=<name>` and `&schema=<name>` put the tables in another database or
+  schema and create it.
   `data_import_and_export/opentelemetry.md#receiving-otlp-over-http`
 - The endpoints are `POST /v1/logs`, `/v1/traces` and `/v1/metrics`, in
   protobuf or JSON. gRPC is not served.

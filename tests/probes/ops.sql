@@ -66,6 +66,16 @@ SELECT labelfile LIKE '%LABEL: probe%' FROM pg_backup_stop();
 -- t
 -- t
 
+-- probe: backup-refuses-a-tablespace
+-- backs: skills/serenedb-ops/SKILL.md
+\set location :probe_tmp '/tablespace'
+CREATE TABLESPACE probe_space LOCATION :'location';
+SELECT pg_backup_start('probe');
+SELECT :'LAST_ERROR_MESSAGE';
+DROP TABLESPACE probe_space;
+-- expect:
+-- cannot start a backup: tablespace "probe_space" keeps its files outside the server directory
+
 -- probe: role-connection-limit
 -- backs: skills/serenedb-ops/SKILL.md
 DROP ROLE IF EXISTS probe_limited;

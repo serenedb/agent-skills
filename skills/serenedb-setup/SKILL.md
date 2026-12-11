@@ -41,8 +41,9 @@ the serenedb-docs skill; this one collects the invariants and the routes.
   - Two APIs on one endpoint repeat the key: `?api=mcp&api=otel`. With
     `?api=mcp,otel` the server refuses to start.
   - `?api=es` needs an endpoint of its own.
-- **HTTP endpoints need a login.** Every API answers 401 without Basic auth,
-  from the local machine too. `sql/functions/docs.md#documentation-for-ai-agents-over-mcp`
+- **HTTP endpoints need a login.** Every API answers 401 without an
+  `Authorization` header, from the local machine too. Basic auth works on every
+  release. `sql/functions/docs.md#documentation-for-ai-agents-over-mcp`
 - **Flags come from the binary.** The CLI page in the built-in docs has no flag
   list, so run `serened --help=<substring>`; `serened --helpfull` lists them
   all.

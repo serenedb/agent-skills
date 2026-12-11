@@ -12,6 +12,7 @@ the user the page is out of date.
 |---|---|---|
 | `integrations/langchain/engine.md` | "The integration supports SereneDB **26.11.3** and later." | The `langchain-serenedb` 26.12.1 package refuses servers older than 26.12.1, and 26.11.2 refuses servers older than 26.11.2. |
 | `sql/statements/create_server/index.md` | "queries through the server error until the remote returns" | They fail with `schema "s.public" does not exist` until SereneDB restarts with the remote up. |
+| `sql/functions/search/full-text.md` | "it never raises on malformed syntax" | `websearch_to_tsquery` raises an error when a quoted part has no tokens, such as `"&"`. An unquoted word without tokens makes the whole query find nothing. |
 
 ## Gaps with no page to quote
 

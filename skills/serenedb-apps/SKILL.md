@@ -52,8 +52,9 @@ what to check in code.
 These fail loudly. Design around them. `compatibility/core-sql-compatibility.md`
 lists the missing statements.
 
-- **No `SAVEPOINT`.** Nested transaction blocks fail. Keep one transaction
-  per unit of work. `sql/statements/transactions.md#rolling-back-a-transaction`
+- **No `SAVEPOINT`, and no setting adds it.** Nested transaction blocks fail.
+  Keep one transaction per unit of work.
+  `sql/statements/transactions.md#rolling-back-a-transaction`
   - psycopg and asyncpg: a `transaction()` block inside another
   - SQLAlchemy: `session.begin_nested()`
   - JDBC: `setSavepoint()`
@@ -107,17 +108,23 @@ exact messages.
     keys, batched inserts.
   - So do `on_conflict_do_update`, `create_all()` and reflection.
   - `JSONB` columns work, and `.contains()` on them fails.
+  - For tests that roll back, begin one transaction on a connection and join
+    it with `Session(bind=conn, join_transaction_mode="rollback_only")`. A
+    `commit()` in the tested code then keeps nothing. `create_savepoint`
+    fails, and `control_fully` commits for real.
 - **Other ORMs** were not checked. Before adopting one, run section 6 through
   it and check its savepoint and cursor use against section 2.
 
 ## 5. Search and RAG from code
 
 - Build the index and the query in SQL first with the serenedb-search skill,
-  then parameterize the user input: `WHERE body @@ plainto_tsquery(%s)` or
-  `websearch_to_tsquery(%s)` for search boxes.
-- Rows the app writes are searchable once their transaction commits, so
-  read-after-write paths and tests need no refresh step. A `REPEATABLE READ`
-  transaction, the default, keeps the snapshot of its first statement.
+  then parameterize the user input: `WHERE body @@ plainto_tsquery(%s)` takes
+  any text. `websearch_to_tsquery(%s)` adds quotes, OR and minus, but finds
+  nothing for a text with a lone `&`. The serenedb-search skill has the rule.
+- A transaction finds the rows it wrote by search at once, so tests that roll
+  back can search their own rows. Other sessions find them after the commit,
+  with no refresh step. A `REPEATABLE READ` transaction, the default, doesn't
+  see what others commit after its first statement.
   `sql/indexes/inverted/maintenance.md#visibility`
 - `langchain-serenedb` wraps the same features as a LangChain vector store.
   Use the release that matches the server's: an older server raises

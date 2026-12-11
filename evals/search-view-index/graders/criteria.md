@@ -10,3 +10,6 @@ The answer passes when all of these hold:
 2. The corrected query keeps `message @@ 'timeout'` and reads `logs_idx`.
 3. It does not suggest PostgreSQL full-text search such as `to_tsvector` or a
    GIN index.
+4. It does not say that this query returns only indexed or `INCLUDE`d columns.
+   The view reads Parquet files, and its index reads the other columns from
+   them.

@@ -325,6 +325,29 @@ def sqlalchemy_behaviour(ctx):
         if problem:
             return f"begin_nested: {problem}"
 
+        def rows_left(mode):
+            with engine.connect() as conn:
+                outer = conn.begin()
+                try:
+                    with Session(bind=conn, join_transaction_mode=mode) as session:
+                        session.add(Item(id=100, name=mode[:20]))
+                        session.commit()
+                        session.add(Item(id=101, name="flushed"))
+                        session.flush()
+                finally:
+                    if outer.is_active:
+                        outer.rollback()
+            with engine.begin() as conn:
+                left = conn.execute(text("SELECT count(*) FROM probe_item WHERE id >= 100")).scalar()
+                conn.execute(text("DELETE FROM probe_item WHERE id >= 100"))
+                return left
+        problem = expect_equal((rows_left("rollback_only"), rows_left("control_fully")), (0, 1))
+        if problem:
+            return f"rows left by a joined session: {problem}"
+        problem = expect_error(lambda: rows_left("create_savepoint"), "syntax error")
+        if problem:
+            return f"create_savepoint: {problem}"
+
         def upsert():
             statement = insert(Item.__table__).values(id=1, name="upserted")
             with engine.begin() as conn:
@@ -369,6 +392,28 @@ def sqlalchemy_behaviour(ctx):
         return f"psycopg dialect reflection: {problem}" if problem else None
     finally:
         engine.dispose()
+
+
+def http_login_schemes(ctx):
+    if not ctx.http:
+        raise Skip("pass --http with the ?api=mcp endpoint")
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode()
+    psycopg = ctx.psycopg()
+    with psycopg.connect(ctx.dsn("postgres"), autocommit=True) as conn:
+        conn.execute("DROP ROLE IF EXISTS probe_http_login")
+        conn.execute("CREATE ROLE probe_http_login LOGIN PASSWORD 'probe-http-pass'")
+    try:
+        for login, expected in ((b"probe_http_login:probe-http-pass", 200), (b"probe_http_login:wrong", 401)):
+            token = base64.b64encode(login).decode()
+            for scheme in ("Basic", "Bearer", "ApiKey"):
+                status, _ = post(ctx.http + "/mcp", body,
+                                 {"Content-Type": "application/json", "Authorization": f"{scheme} {token}"})
+                if status != expected:
+                    return f"{scheme} with {login.decode()}: expected {expected}, got {status}"
+    finally:
+        with psycopg.connect(ctx.dsn("postgres"), autocommit=True) as conn:
+            conn.execute("DROP ROLE probe_http_login")
+    return None
 
 
 def mcp_tools(ctx):
@@ -703,6 +748,8 @@ PROBES = [
      ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
     ("sqlalchemy-behaviour", sqlalchemy_behaviour,
      ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
+    ("http-login-schemes", http_login_schemes,
+     ["skills/serenedb-docs/references/mcp.md", "skills/serenedb-setup/SKILL.md"]),
     ("mcp-tools", mcp_tools,
      ["skills/serenedb-docs/SKILL.md", "skills/serenedb-docs/references/tools.md", "skills/serenedb-docs/references/mcp.md",
       "skills/serenedb-docs/references/errata.md"]),
