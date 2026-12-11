@@ -14,8 +14,8 @@ inverted index with analyzers, not tsvector columns.
 | `ts_headline` | `ts_highlight` | `sql/functions/search/highlighting.md` |
 | `ts_stat` | `ts_dict_*` aggregates | `sql/functions/search/term-dictionary.md` |
 | `ts_debug`, `ts_parse`, `ts_lexize` | `ts_lexize` and the template functions | `sql/functions/search/full-text.md#ts_lexize` |
-| `<->` phrase distance, where 1 means adjacent | `##` counts the tokens between, where 0 means adjacent | `sql/functions/search/full-text.md#tsquery-operators` |
-| `@@` anywhere in an expression | `@@` only in WHERE, on a column an inverted index covers | `sql/functions/search/full-text.md#match-operator` |
+| `<->` phrase distance, where 1 means adjacent | `##` counts the tokens between, where 0 means adjacent; `<->` on TSQUERY is an error | `sql/functions/search/full-text.md#tsquery-operators` |
+| `@@` anywhere in an expression | `@@` only in WHERE, on a column an inverted index covers, in the table or by the index's name | `sql/functions/search/full-text.md#match-operator` |
 
 The compatibility page lists these PostgreSQL functions as unsupported without
-naming replacements: `compatibility/core-sql-compatibility.md`.
+naming replacements: `compatibility/core-sql-compatibility.md#text-search`.
