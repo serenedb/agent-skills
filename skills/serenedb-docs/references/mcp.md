@@ -27,9 +27,10 @@ The page is `sql/functions/docs.md#documentation-for-ai-agents-over-mcp`.
   the local machine and only while it has none set, so `postgres:` works on
   loopback. Any other role sends its password.
   `security/client_authentication.md`
-- A server started with `--auth_bearer_token` or `--auth_api_key` accepts that
-  token as the bootstrap superuser. Treat such a token like the superuser
-  password.
+- `Bearer` and `ApiKey` take the same base64 of `<role>:<password>` as Basic,
+  for clients that send only those schemes. On 26.12.1 and older they take a
+  static token instead, set with `--auth_bearer_token` or `--auth_api_key`,
+  which acts as the bootstrap superuser. Treat it like the superuser password.
 
 ## Register it with an agent
 
