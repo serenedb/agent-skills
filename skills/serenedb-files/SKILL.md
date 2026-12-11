@@ -47,12 +47,13 @@ FROM read_any('<FILE>') LIMIT 20;
 SQL
 ```
 
-- `allowed_directories` takes directories with a trailing slash;
-  `allowed_paths` takes exact files. Set them before `.safe_mode`: the
-  `--safe` flag locks the configuration at start, so a session started with
-  it cannot read any data file.
+- `allowed_directories` takes directories and `allowed_paths` takes exact
+  files. Set them before `.safe_mode`: the `--safe` flag locks the
+  configuration at start, so a session started with it cannot read any data
+  file.
 - Writes land only inside the allowed directories, so allow the output
   directory too when converting.
+- The shell works in memory. A file name in place of `:memory:` fails.
 - A row count over CSV or JSON reads the whole file. For Parquet use metadata
   instead:
   `SELECT file_name, num_rows FROM parquet_file_metadata('<FILE or glob>')`.
@@ -68,8 +69,8 @@ serenedb shell :memory: -c "COPY (FROM '<INPUT>') TO '<OUTPUT>' (<FORMAT CLAUSE>
 | Output | Clause |
 |---|---|
 | `.parquet` | `FORMAT parquet`; add `COMPRESSION zstd` or `PARTITION_BY (col)` when asked |
-| `.csv` | `FORMAT csv, HEADER` (always pass `HEADER`; a server does not write one by default) |
-| `.tsv` | `FORMAT csv, HEADER, DELIMITER '\t'` |
+| `.csv` | `FORMAT csv, HEADER`; without `HEADER` the file has no header row |
+| `.tsv` | `FORMAT csv, HEADER, DELIMITER E'\t'`; `'\t'` without the `E` fails |
 | `.json` | `FORMAT json, ARRAY true` |
 | `.jsonl`, `.ndjson` | `FORMAT json` |
 
@@ -78,8 +79,9 @@ output's path, size (`ls -lh`) and row count.
 
 ## 3. Explore a bucket or remote file
 
-Remote reads need external access, so skip the sandbox settings and set a
-secret first:
+Remote reads need external access, so skip the sandbox settings. With
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_REGION` in the
+environment, S3 needs no secret. Otherwise create one first:
 
 | Store | Secret |
 |---|---|
@@ -89,11 +91,11 @@ secret first:
 | Azure | `configuration/azure_credentials.md#which-credential-should-i-use` |
 | public buckets and HTTP | no secret |
 
-`getenv()` works inside `CREATE SECRET`, so keys stay in the environment
-instead of on the command line.
+`getenv()` works inside `CREATE SECRET`, which keeps keys off the command
+line.
 
 - **List:** `SELECT file FROM glob('s3://bucket/prefix/**') LIMIT 100`. The
-  `?` wildcard does not work on S3.
+  `?` wildcard fails on S3 with `Invalid query parameters found`.
 - **Size without downloading:** `SELECT filename, size FROM read_blob('<glob>')`,
   never selecting `content`.
 - **Parquet row counts:** `parquet_file_metadata` as above.
@@ -101,10 +103,14 @@ instead of on the command line.
 
 ## 4. What is not available
 
-Excel, SQLite, GDAL formats (`ST_Read`, Shapefile, GeoPackage) and anything
-else behind an extension that is not compiled in fail with a message naming
-issue 887. Say the format is not supported and offer CSV or Parquet; do not
-try `INSTALL`.
+| Input | Error |
+|---|---|
+| `.xlsx` files | `No extension found that is capable of reading the file`, or `Copy Function with name xlsx does not exist` on a write |
+| SQLite and DuckDB database files | `Unrecognized storage type "sqlite"`, or `DuckDB database files are not supported` |
+| Shapefile, GeoPackage and other GDAL formats | `Table Function with name st_read does not exist` |
+
+`INSTALL` and `LOAD` are syntax errors, because every extension is built in.
+Say the format is not supported and offer CSV or Parquet.
 
 ## 5. Next steps
 
