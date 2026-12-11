@@ -409,6 +409,8 @@ def es_api(ctx):
             ("first write", call("PUT", "/probe_es/_doc/1?refresh=true", document)[0], 201),
             ("second write of the same id", call("PUT", "/probe_es/_doc/1", document)[0], 409),
             ("write to a missing index", call("POST", "/probe_missing/_doc", document)[0], 404),
+            ("document update", call("POST", "/probe_es/_update/1", {"doc": document})[0], 404),
+            ("document delete", call("DELETE", "/probe_es/_doc/1")[0], 404),
         ]
 
         def hits(query):
