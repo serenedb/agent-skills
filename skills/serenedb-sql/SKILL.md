@@ -10,7 +10,7 @@ description: >-
   slow or runs out of memory. Not for search features (serenedb-search) or
   driver and ORM code (serenedb-apps).
 license: Apache-2.0
-compatibility: Checking SQL needs a serened server; lookups also work through serenedb shell.
+compatibility: Checking SQL needs a SereneDB server. Lookups also work through serenedb shell.
 ---
 
 # SQL on a SereneDB server
@@ -32,11 +32,13 @@ sure about. There are three outcomes:
    `list_docs('compatibility/core-sql-compatibility.md')` and read the one you
    need.
 
-Always look these up before using them: `format` and `printf`,
-`regexp_matches` and `regexp_match`, `~` and `SIMILAR TO`, `encode` and
-`decode`, `to_char`, `to_date` and `to_timestamp`, `generate_series` and
-`range`, `clock_timestamp`, `array_lower` and `array_upper`, `json_*` and
-`jsonb_*`.
+Always look these up before using them:
+- **Text:** `format`, `printf`, `encode` and `decode`;
+- **Patterns:** `regexp_matches`, `regexp_match`, `~` and `SIMILAR TO`;
+- **Dates:** `to_char`, `to_date`, `to_timestamp` and `clock_timestamp`;
+- **Series and arrays:** `generate_series`, `range`, `array_lower` and
+  `array_upper`;
+- **JSON:** every `json_*` and `jsonb_*` function.
 
 ## 2. Differences that fail quietly
 
@@ -45,29 +47,47 @@ has the rest.
 
 - **Identifiers.** Unquoted names fold to lowercase. Quoted names are
   case-sensitive on server tables: after `CREATE TABLE MyTable`,
-  `FROM "MyTable"` fails. `reference/sql/identifiers-and-keywords.md`
+  `FROM "MyTable"` fails.
+  `reference/sql/identifiers-and-keywords.md#table-and-column-names`
 - **NUMERIC and VARCHAR.** Bare `NUMERIC` is `DECIMAL(38,10)`, so declare
   precision and scale. Lengths in `VARCHAR(n)` are not enforced.
   `sql/data_types/numeric.md`, `sql/data_types/text.md`
 - **NULL order.** `ORDER BY ... DESC` puts NULLs last, where PostgreSQL puts
-  them first. Write `NULLS FIRST` or `NULLS LAST` in ported queries.
+  them first. Write `NULLS FIRST` or `NULLS LAST` in ported queries, or set
+  `default_null_order` with `SET SESSION`. `sql/query_syntax/orderby/index.md`
 - **Comparisons coerce.** `1 = '1.1'` and `true = 1` are true. Cast literals
   to the column's type. `compatibility/sql_quirks.md`
 - **Regex and format.** `regexp_matches` returns a boolean, and `format` takes
-  PostgreSQL specifiers (`%s`, `%I`, `%L`). `sql/functions/text.md`
-- **JSON.** `->` and `->>` take PostgreSQL keys and indexes, not JSONPath.
-  `jsonb` is stored as `JSON`, and the `jsonb_*` functions do not exist.
+  PostgreSQL specifiers (`%s`, `%I`, `%L`).
+  `sql/functions/regular_expressions.md`, `sql/functions/text.md#format-syntax`
+- **JSON.** On JSON values, `->` and `->>` take PostgreSQL keys and indexes;
+  `json_value` takes a JSONPath.
   `data_import_and_export/json/json_functions.md`
+- **jsonb.** `jsonb` is `json` and keeps its text as written, so key order
+  changes a comparison. The `jsonb_*` functions and the `jsonb` operators such
+  as `@>` do not exist. `compatibility/data-type-compatibility.md`
 
-## 3. What does not parse
+## 3. What the server refuses
 
-SAVEPOINT, `DECLARE ... CURSOR` and `FETCH`, `SELECT ... FOR UPDATE`,
-`FETCH FIRST ... WITH TIES`, `GENERATED ... AS IDENTITY` (use a
-sequence default), CREATE DOMAIN, UNLOGGED tables, CREATE MATERIALIZED VIEW
-(use `CREATE TABLE ... AS`), CREATE EXTENSION, `CREATE INDEX CONCURRENTLY`,
-PL/pgSQL bodies and `EXPLAIN (ANALYZE, BUFFERS)`. SQL-language
-`CREATE FUNCTION` works. `LISTEN` and `NOTIFY` parse and answer that they are
-not supported. The list is on `compatibility/core-sql-compatibility.md`.
+These fail to parse:
+- `SAVEPOINT`;
+- `DECLARE ... CURSOR` and `FETCH`;
+- `SELECT ... FOR UPDATE` and `FOR SHARE`;
+- `FETCH FIRST ... WITH TIES` (the `ONLY` form works);
+- `GENERATED ... AS IDENTITY`: use a sequence default;
+- `CREATE DOMAIN`;
+- `CREATE UNLOGGED TABLE`;
+- `CREATE MATERIALIZED VIEW`: use `CREATE TABLE ... AS`;
+- `CREATE INDEX CONCURRENTLY`;
+- `CREATE EXTENSION`, `INSTALL` and `LOAD`: extensions are built in.
+
+These parse and answer that they are not supported:
+- PL/pgSQL bodies; SQL-language `CREATE FUNCTION` works;
+- `EXPLAIN` options such as `BUFFERS` and `VERBOSE`; `ANALYZE` and `FORMAT`
+  work;
+- `LISTEN`, `NOTIFY` and `UNLISTEN`.
+
+The first section of `compatibility/core-sql-compatibility.md` has the list.
 
 ## 4. Transactions and settings
 
@@ -76,11 +96,15 @@ not supported. The list is on `compatibility/core-sql-compatibility.md`.
   first runs DDL, then keeps that snapshot. `sql/statements/transactions.md#isolation-level`
 - One failed statement aborts the whole transaction, and without savepoints
   nothing inside it can be kept. A later COMMIT rolls back.
-- A plain `SET` of an engine option (`default_null_order`,
-  `preserve_insertion_order`) is GLOBAL and changes every session on the
-  server; `sdb_` settings and `integer_division` stay in the session;
-  `memory_limit` is global only. Use `SET LOCAL` inside a
-  transaction, or `SET SESSION`. `sql/statements/set/index.md#scopes`
+- The scope of a plain `SET` depends on the setting
+  (`sql/statements/set/index.md#scopes`):
+  - Engine options such as `default_null_order` and `preserve_insertion_order`
+    are GLOBAL: the change reaches every session and needs a superuser.
+  - `sdb_` search settings, `integer_division` and `threads` stay in the
+    session.
+  - `memory_limit` is global only.
+
+  Use `SET LOCAL` inside a transaction, or `SET SESSION`.
 
 ## 5. Check before handing SQL over
 
@@ -89,15 +113,14 @@ not supported. The list is on `compatibility/core-sql-compatibility.md`.
 2. A literal-only probe on the server for each semantic you rely on:
    `SELECT 7/2, 1 = '1.1', format('%s', 1)`. `check_sql` also shows
    constants folded into the plan.
-3. Probe on the server: `serenedb shell` and `serenedb psql` run their own
-   local engine.
+3. Probe on the server through `psql` or a driver: `serenedb shell` and
+   `serenedb psql` run their own local engine.
 
 ## 6. Introspection
 
-references/introspection.md lists what to query: sessions and cancellation,
-settings, sizes, catalog objects and metrics. Remember:
-- `sdb_settings()` lists the settings in effect; the `sdb_flags` table holds
-  the process flags.
+references/introspection.md lists what to query about sessions, settings,
+sizes, catalog objects and metrics. `sdb_settings()` lists the settings in
+effect, and the `sdb_flags` table holds the process flags.
 
 ## 7. Slow queries and memory
 
@@ -115,10 +138,14 @@ Triage in this order:
 
 ## 8. DuckDB-style SQL
 
-`GROUP BY ALL`, `SELECT * EXCLUDE`, `COLUMNS(*)`, `QUALIFY`, `PIVOT`, `ASOF`
-joins and list comprehensions work on the server; the index is
-`compatibility/sql_extensions.md`. Prefer standard SQL when PostgreSQL
-clients, ORMs or migrations must keep working elsewhere.
+These work on the server:
+- `GROUP BY ALL`, `SELECT * EXCLUDE` and `COLUMNS(*)`;
+- `PIVOT` and `ASOF` joins;
+- list comprehensions;
+- `QUALIFY` (`sql/query_syntax/qualify/index.md`).
+
+`compatibility/sql_extensions.md` is the index. Prefer standard SQL when
+PostgreSQL clients, ORMs or migrations must keep working elsewhere.
 
 ## References
 
