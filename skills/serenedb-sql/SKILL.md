@@ -26,7 +26,7 @@ Run `describe_object(name)` for each function, type and statement you are not
 sure about. There are three outcomes:
 1. **A documented section:** read it.
 2. **"The server has it, undocumented":** it exists; assume PostgreSQL
-   semantics and probe (section 4).
+   semantics and probe (section 5).
 3. **Nothing:** read the compatibility page, which says Yes, Partial or No per
    feature. It is long, so list its sections with
    `list_docs('compatibility/core-sql-compatibility.md')` and read the one you
