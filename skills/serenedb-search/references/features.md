@@ -39,7 +39,7 @@ under `cookbook/search/`. The shared setup most early recipes use is on
 | The user wants | Recipe | Then read |
 |---|---|---|
 | facet counts, drill-down, distinct values | `cookbook/search/faceted-search.md` | `sql/functions/search/term-dictionary.md` |
-| tag cloud or trending words | `cookbook/search/tag-cloud.md` | `sql/functions/search/term-dictionary.md#consistency` |
+| tag cloud or trending words | `cookbook/search/tag-cloud.md` | `sql/functions/search/term-dictionary.md#consistency-under-writes` |
 | terms over-represented in a subset | `cookbook/search/significant-terms.md` | `sql/functions/search/term-dictionary.md` |
 | hit count plus distinct count | `cookbook/search/result-cardinality.md` | |
 | join matches to other tables and roll up | `cookbook/search/search-with-joins.md` | `sql/indexes/inverted/migrating-from-elasticsearch.md#aggregations` |
@@ -56,13 +56,15 @@ under `cookbook/search/`. The shared setup most early recipes use is on
 | Parquet or CSV on S3 or local disk | `cookbook/search/indexing-external-data.md` | `sql/indexes/inverted/external-data.md`, `sql/indexes/inverted/views.md#refreshing-the-index` |
 | an index kept fresh over Iceberg | `cookbook/search/iceberg-insert-to-searchable.md` | `sql/indexes/inverted/views.md#refreshing-the-index` |
 | semantic or hybrid search | `cookbook/search/hybrid-search.md` | `sql/indexes/inverted/vector-search.md`, `sql/indexes/inverted/hybrid-search.md` |
+| vector or hybrid search over embeddings in Parquet files | `cookbook/search/vector-search-parquet.md` | `sql/indexes/inverted/external-data.md`, `sql/indexes/inverted/vector-search.md` |
+| measure retrieval quality: recall@k, MRR, nDCG | `cookbook/search/rag-evaluation.md` | `sql/indexes/inverted/vector-search.md#quantization` |
 | more like this, deduplication | `cookbook/search/similar-documents.md` | `sql/functions/search/tokenizers/minhash.md` |
 
-## Tasks with no recipe yet
+## Tasks with no recipe
 
 | The user wants | Read |
 |---|---|
-| new rows to show up | `sql/indexes/inverted/maintenance.md#visibility` |
+| new rows to show up (they do at commit, with no refresh step) | `sql/indexes/inverted/maintenance.md#visibility` |
 | raw search-box input with AND, phrases and exclusion | `sql/functions/search/full-text.md#websearch_to_tsquery` |
 | boolean composition | `sql/indexes/inverted/full-text-search.md#boolean-composition` |
 | type-ahead over the words of documents | `sql/functions/search/tokenizers/generate_ngrams.md` |
@@ -70,7 +72,7 @@ under `cookbook/search/`. The shared setup most early recipes use is on
 | return unindexed columns cheaply | `sql/indexes/inverted/modeling.md#indexed-vs-included-columns` |
 | index a subset of rows | `sql/statements/create_index/inverted.md#partial-indexes` |
 | multilingual or CJK text | `sql/functions/search/tokenizers/split_text_icu.md` |
-| sort by geographic distance | no page yet: say so rather than guess |
+| sort by geographic distance | `sql/functions/geometry.md#spheroidal-measurements`: `ST_Distance_Sphere` in `ORDER BY`, computed per row. It reads latitude first, so check the axis order |
 | rows that should match but do not | `sql/indexes/inverted/text-analysis.md#the-same-analysis-at-index-time-and-query-time` and the rules in SKILL.md |
 
 Recipes reuse table names such as `products`, `articles` and `movies` with
