@@ -1,7 +1,7 @@
 {
   "name": "serenedb",
   "version": "0.3.0",
-  "description": "Skills that teach coding agents to work with SereneDB: find and check the docs for the version you run, build search, load and index data, set up and connect, port SQL, run queries, inspect data files, write application code, ingest telemetry and operate a server.",
+  "description": "Skills that tell a coding agent which SereneDB docs page answers a task, what to check before it hands over SQL and which PostgreSQL habits fail in SereneDB.",
   "author": {
     "name": "SereneDB",
     "url": "https://github.com/serenedb"

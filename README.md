@@ -1,10 +1,9 @@
 # SereneDB agent skills
 
 Skills that teach coding agents to work with [SereneDB](https://serenedb.com).
-SereneDB is new, so models know little about it and fill the gaps with
-PostgreSQL and DuckDB habits that fail quietly here. These skills send the
-agent to the documentation of the version you run, tell it what to check and
-where the usual habits break.
+Models know little about SereneDB and use PostgreSQL and DuckDB habits that
+fail quietly here. These skills send the agent to the docs of the version you
+run. They also tell it what to check and where those habits fail.
 
 ## Install
 
@@ -38,9 +37,9 @@ npx skills add serenedb/agent-skills
 
 ## How the skills use the docs
 
-The skills carry routes, checks and known pitfalls, not copies of the docs.
-The answers come from the documentation built into the `serenedb` binary,
-which always matches the version you run:
+The skills hold routes, checks and known pitfalls and copy no text from the
+docs. The answers come from the documentation built into the `serenedb`
+binary, which always matches the version you run:
 
 - **With a server:** its MCP tools, including `check_sql`, which plans a
   statement without running it. Enable them with an `?api=mcp` endpoint and
@@ -54,8 +53,11 @@ which always matches the version you run:
 
 - **With only the binary:** `serenedb shell` reads the same docs offline
   through `sdb_docs` and `.docs`.
-- **Before you install anything:** the plugin also registers the hosted docs
-  search at `https://api.serenedb.com/mcp`, which follows the published site.
+- **Before you install SereneDB:** the hosted docs search at
+  `https://api.serenedb.com/mcp` follows the published site. The Claude Code
+  plugin registers it. After `npx skills add`, register it as
+  [AI coding agents](https://serenedb.com/docs/integrations/coding-agents#docs-mcp-server)
+  shows.
 
 ## Development
 

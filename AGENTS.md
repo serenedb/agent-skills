@@ -30,12 +30,18 @@ Every line in a skill is one of these:
 
 No signatures, option tables, defaults or example SQL beyond a skeleton: those
 come from the docs at run time. When a skill needs content the docs lack, fix
-the docs in serenedb/serenedb first and route to the new section.
+the docs in serenedb/serenedb first and route to that section.
 
 ## Writing rules
 
-- **Front matter.** Spec keys only (`name`, `description`, `license`,
-  `compatibility`, `allowed-tools`). `name` equals the directory name.
+- **Front matter.** `name` equals the directory name. Only these spec keys:
+  - `name`
+  - `description`
+  - `license`
+  - `compatibility`
+  - `metadata`, which holds no version: that lives only in
+    `.claude-plugin/plugin.json`
+  - `allowed-tools`
 - **Descriptions.** Third person, at most 1,024 characters. Say what the skill
   does, when to use it and what it is not for. No "MUST USE".
 - **Size.** SKILL.md stays under 500 lines; move tables to references and
@@ -43,9 +49,9 @@ the docs in serenedb/serenedb first and route to the new section.
 - **Voice.** Plain sentences, no em or en dashes, no Oxford commas.
 - **Checked claims.** Every behaviour a skill states was checked on a server.
   Mark nothing as true that you have not run. A behaviour that can change
-  between releases (a default, an error message, a missing feature, a bug with
-  a workaround) gets a probe whose `backs:` line names the skill files that
-  state it.
+  between releases gets a probe whose `backs:` line names the skill files that
+  state it. Defaults and error messages count. So do missing features and bugs
+  with a workaround.
 
 ## Checks
 
