@@ -92,8 +92,10 @@ to watch.
   sit in the connection string, and it needs `TYPE postgres` or
   `TYPE clickhouse`. `sql/statements/attach/index.md`
 - **`CREATE SERVER` persists.** It connects again at boot and is checked with
-  `USAGE`. `ALTER SERVER` only changes the owner, so change options with DROP
-  and CREATE. Every OPTIONS value is a quoted string (`port '9000'`).
+  `USAGE`. When the remote was down at boot, its schemas stay missing until
+  SereneDB restarts.
+  `ALTER SERVER` only changes the owner, so change options with DROP and
+  CREATE. Every OPTIONS value is a quoted string (`port '9000'`).
   `sql/statements/create_server/index.md`
 - **`COPY ... TO` a CSV file writes no header on a server** unless you pass
   `HEADER`. `sql/statements/copy/index.md#copy--to-options`

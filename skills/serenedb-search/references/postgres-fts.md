@@ -1,7 +1,7 @@
 # PostgreSQL full-text habits and their replacements
 
-`@@` and the parser names look familiar, but the model underneath is an
-inverted index with analyzers, not tsvector columns.
+`@@` and the parser names look familiar. Underneath is an inverted index with
+analyzers, and there are no tsvector columns.
 
 | PostgreSQL | SereneDB | Read |
 |---|---|---|

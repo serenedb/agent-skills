@@ -39,7 +39,7 @@
 ## Geo
 
 - **Columns.** A geo index needs a JSON (GeoJSON) or `GEOMETRY('OGC:CRS84')`
-  column, not VARCHAR.
+  column. VARCHAR does not work.
   `sql/indexes/inverted/geospatial-search.md#creating-a-geospatial-index`
 - **Templates.** `encode_geojson` for shapes and GEOMETRY columns,
   `encode_geopoint` for JSON documents with latitude and longitude fields.

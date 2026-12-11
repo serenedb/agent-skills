@@ -12,7 +12,7 @@ scan box.
 | `Lookup: parquet` or another reader name | an index over a view of files or a lake, which reads the missing columns from the source |
 | `Index Filter:` and a tree (`Term`, `Or`, `Vector Range` and others) | the predicates the index serves |
 | `Table Filter:` | the exact check of a condition the index only narrows down, such as a geo predicate or a phrase without `position` |
-| `Column Filter:` | predicates checked row by row after the scan, not served by the index |
+| `Column Filter:` | predicates the index does not serve, checked row by row after the scan |
 | `Score: bm25(k1=1.2, b=0.75)` | the scorer the scan computes |
 | `Score: l2_distance(emb, FLOAT[3])` with `Top: k` | a vector kNN served by the index |
 | `Exact:` | the distance is computed for every row, as with `sdb_ann_force_exact` |

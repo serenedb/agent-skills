@@ -707,7 +707,7 @@ PROBES = [
      ["skills/serenedb-docs/SKILL.md", "skills/serenedb-docs/references/tools.md", "skills/serenedb-docs/references/mcp.md",
       "skills/serenedb-docs/references/errata.md"]),
     ("otel-ingest", otel_ingest,
-     ["skills/serenedb-observability/SKILL.md", "skills/serenedb-docs/references/errata.md"]),
+     ["skills/serenedb-observability/SKILL.md"]),
     ("es-api", es_api,
      ["skills/serenedb-search/references/elasticsearch.md"]),
     ("shell-and-psql-run-locally", shell_and_psql_run_locally,

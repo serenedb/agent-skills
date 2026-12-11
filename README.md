@@ -39,7 +39,9 @@ npx skills add serenedb/agent-skills
 
 The skills hold routes, checks and known pitfalls and copy no text from the
 docs. The answers come from the documentation built into the `serenedb`
-binary, which always matches the version you run:
+binary, which always matches the version you run. The skills cite the pages of
+the release after 26.12.1. On older releases some pages have another path, and
+the docs skill says how to find them.
 
 - **With a server:** its MCP tools, including `check_sql`, which plans a
   statement without running it. Enable them with an `?api=mcp` endpoint and

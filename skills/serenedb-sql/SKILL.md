@@ -10,7 +10,7 @@ description: >-
   slow or runs out of memory. Not for search features (serenedb-search) or
   driver and ORM code (serenedb-apps).
 license: Apache-2.0
-compatibility: Checking SQL needs a SereneDB server. Lookups also work through serenedb shell.
+compatibility: Checking SQL needs a SereneDB server for check_sql, roles and server settings. Lookups and EXPLAIN also work in serenedb shell.
 ---
 
 # SQL on a SereneDB server
