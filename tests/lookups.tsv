@@ -1,5 +1,6 @@
 # query	expected pages (any one, comma-separated)	top k	directory scope (optional)
-# Every phrasing the skills promise will land. All must pass.
+# Every phrasing the skills promise will land, and common ones that must keep
+# landing. All must pass.
 autocomplete as you type	cookbook/search/autocomplete.md	3
 spell correction suggestions	cookbook/search/spell-correction.md	3
 fuzzy search typo tolerance	sql/indexes/inverted/full-text-search.md,cookbook/search/fuzzy-search.md,sql/functions/search/full-text.md	3
@@ -23,3 +24,12 @@ model context protocol	sql/functions/docs.md	3
 GRANT	sql/statements/grant/index.md	3
 ALTER ROLE	sql/statements/alter_role/index.md	3
 a ## b	sql/functions/search/full-text.md	3
+@@ operator	sql/functions/search/full-text.md	3
+levenshtein	cookbook/search/fuzzy-search.md,sql/functions/text.md	3
+attach postgres	integrations/databases/postgresql.md,sql/statements/attach/index.md	3
+csv to parquet	data/formats/parquet.md	3
+s3 credentials	configuration/aws_credentials.md	3
+list files in s3 bucket	data/object-storage/index.md	3
+install serenedb	get-started/quick-start.md	3
+mcp endpoint	integrations/coding-agents.md	3
+grant select on table	sql/statements/grant/index.md	3
