@@ -1,7 +1,6 @@
 # Inspecting a server
 
-These are names to look up with `describe_object`, not a reference. The page
-for the metadata functions is
+Look each name up with `describe_object`. The metadata functions are on
 `sql/functions/metadata.md`, too long for one `read_doc`, so read its sections.
 
 | Question | Start with |
@@ -14,10 +13,11 @@ for the metadata functions is
 | running queries | `pg_stat_activity`, `pg_backend_pid()` |
 | cancel a query or close a session | `pg_cancel_backend(pid)` cancels the running statement; `pg_terminate_backend(pid)` closes the connection |
 | connections | `sdb_connection_count()` |
-| sizes | `pg_indexes_size()`, `pg_relation_size()`, `pg_total_relation_size()`, `PRAGMA database_size` |
+| table, index and database sizes | `pg_relation_size()`, `pg_total_relation_size()`, `pg_indexes_size()`, `PRAGMA database_size` |
+| size of an inverted index on a table | counts as 0 on its own and is part of the table's `pg_relation_size()`, see `sql/indexes/inverted/maintenance.md#introspection` |
 | memory | `sdb_memory()` |
 | search index health | the `sdb_metrics` table, see `sql/indexes/inverted/maintenance.md#introspection` |
-| logs | `sdb_logs()`, empty unless `logging_storage` is `memory`; the server logs to stdout by default (`--log_storage`, `--log_level`) |
+| logs | `sdb_logs()`, empty unless `logging_storage` is `memory`; the server logs to stdout by default (`--log_storage`, `--log_level`), see `configuration/logging/index.md` |
 | PostgreSQL catalogs | `compatibility/system-table-compatibility.md` lists which `pg_catalog` views are real and which are empty stubs |
 
 Avoid:
