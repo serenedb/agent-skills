@@ -13,7 +13,8 @@ serened ./data --listen 'postgres://127.0.0.1:7890,http://127.0.0.1:8080?api=mcp
   endpoint.
 - `&db=<name>` on the HTTP endpoint picks the database its tools work in. The
   default is `postgres`.
-- The tools answer `POST /mcp`, as JSON-RPC 2.0.
+- The tools answer `POST /mcp`, as JSON-RPC 2.0. Releases before 26.12.1
+  answer at `/_mcp`.
 
 The page is `sql/functions/docs.md#documentation-for-ai-agents-over-mcp`.
 
@@ -21,9 +22,10 @@ The page is `sql/functions/docs.md#documentation-for-ai-agents-over-mcp`.
 
 - Every request needs an `Authorization` header, from the local machine too.
   Without one the endpoint answers 401.
-- Basic auth checks the catalog roles. By default only `postgres` needs no
-  password, and only from the local machine, so `postgres:` works on
-  loopback. Any other role sends its password, whatever the MCP section says.
+- Basic auth logs in a catalog role by the server's client authentication
+  rules. With the default rules only `postgres` needs no password, only from
+  the local machine and only while it has none set, so `postgres:` works on
+  loopback. Any other role sends its password.
   `security/client_authentication.md`
 - A server started with `--auth_bearer_token` or `--auth_api_key` accepts that
   token as the bootstrap superuser. Treat such a token like the superuser
@@ -49,6 +51,14 @@ curl -s -u postgres: http://127.0.0.1:8080/mcp -H 'Content-Type: application/jso
 
 ## The hosted docs MCP
 
-This plugin registers `https://api.serenedb.com/mcp` as `serenedb-docs`. It
-needs no setup and no SereneDB install, and it tracks the published site
-rather than the user's version.
+`https://api.serenedb.com/mcp` needs no account and no SereneDB install. It
+follows the published docs, which can differ from the user's version.
+
+- The Claude Code plugin registers it as `serenedb-docs`.
+- `npx skills add` installs the skills alone. When the agent has no
+  `serenedb-docs` server, add it as
+  `integrations/coding-agents.md#docs-mcp-server` shows. In Claude Code:
+
+  ```bash
+  claude mcp add --transport http serenedb-docs https://api.serenedb.com/mcp
+  ```
