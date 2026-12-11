@@ -9,8 +9,8 @@ Pages in the order to read them. Section anchors work with `read_doc`.
 | Parse user input | `sql/functions/search/full-text.md#postgresql-compatible-parsers`, `sql/indexes/inverted/full-text-search.md#postgresql-compatible-query-parsers` |
 | One query over several fields | `sql/functions/search/full-text.md#to_tsquery` (a `tableoid @@ to_tsquery('title:a OR body:b')` query) |
 | Rank results | `sql/indexes/inverted/ranking.md`, `sql/functions/search/scoring.md#requirements`, `sql/functions/search/scoring.md#choosing-a-scorer` |
-| Fast top k | `sql/indexes/inverted/ranking.md#top-k-queries-and-wand-pruning`, `sql/functions/search/scoring.md#top-k`, `sql/statements/create_table/index.md#table-options`, `sql/statements/create_index/inverted.md#index-options` |
-| Boost and per-clause scoring | `sql/functions/search/scoring.md#boosting`, `sql/functions/search/scoring.md#per-node` |
+| Fast top k | `sql/indexes/inverted/ranking.md#top-k-queries-and-wand-pruning`, `sql/functions/search/scoring.md#top-k-and-wand-pruning`, `sql/statements/create_table/index.md#table-options`, `sql/statements/create_index/inverted.md#index-options` |
+| Boost and per-clause scoring | `sql/functions/search/scoring.md#boosting`, `sql/functions/search/scoring.md#per-node-score-control` |
 | Design or debug analysis | `sql/indexes/inverted/text-analysis.md`, `sql/statements/create_text_search_dictionary/index.md`, then the template page |
 | Visibility and index maintenance | `sql/indexes/inverted/maintenance.md#visibility`, `sql/statements/vacuum/index.md#table-and-index-maintenance`, `sql/indexes/inverted/maintenance.md#background-intervals` |
 | Decide what to index | `sql/indexes/inverted/modeling.md`, `sql/statements/create_index/inverted.md#include-columns` |
