@@ -13,6 +13,10 @@ the user the page is out of date.
 | `integrations/langchain/engine.md` | "The integration supports SereneDB **26.11.3** and later." | The `langchain-serenedb` 26.12.1 package refuses servers older than 26.12.1, and 26.11.2 refuses servers older than 26.11.2. |
 | `sql/statements/create_server/index.md` | "queries through the server error until the remote returns" | They fail with `schema "s.public" does not exist` until SereneDB restarts with the remote up. |
 | `sql/functions/search/full-text.md` | "it never raises on malformed syntax" | `websearch_to_tsquery` raises an error when a quoted part has no tokens, such as `"&"`. An unquoted word without tokens makes the whole query find nothing. |
+| `sql/indexes/inverted/vector-search.md` | "an unsized `FLOAT[]` is rejected" | Only an index with `hnsw` or `ivf` rejects it. Without one of them the index is created, and every nearest neighbour query reads all rows. |
+| `cookbook/search/hybrid-search.md` | "ORDER BY distance, id" | The second sort key and the rounded distance make the query read every row. Sort by the distance alone with the `LIMIT` in a subquery, then round and sort outside it. |
+| `cookbook/search/vector-search-parquet.md` | "ORDER BY distance, id" | The same as for `cookbook/search/hybrid-search.md`. |
+| `cookbook/performance/schema.md` | "checking them once over the loaded data is cheaper than checking them on every insert" | This holds for a load of many transactions. One large `COPY` finishes several times faster with the keys in place than with the keys added afterwards. |
 
 ## Gaps with no page to quote
 

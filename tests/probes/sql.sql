@@ -23,10 +23,12 @@ SELECT 1e308::DOUBLE * 10;
 -- Infinity
 
 -- probe: bare-numeric
--- backs: skills/serenedb-sql/SKILL.md, skills/serenedb-sql/references/semantics.md
+-- backs: skills/serenedb-sql/SKILL.md, skills/serenedb-sql/references/semantics.md, skills/serenedb-review/SKILL.md
 SELECT pg_typeof(1::NUMERIC), typeof(1::NUMERIC);
+SELECT '9.123456789012'::NUMERIC;
 -- expect:
 -- numeric|DECIMAL(38,10)
+-- 9.1234567890
 
 -- probe: decimal-division
 -- backs: skills/serenedb-sql/references/semantics.md
@@ -35,9 +37,10 @@ SELECT pg_typeof(7::DECIMAL(10,2) / 2);
 -- double precision
 
 -- probe: varchar-length-not-enforced
--- backs: skills/serenedb-sql/SKILL.md, skills/serenedb-sql/references/semantics.md
-CREATE TABLE v (s VARCHAR(2));
-INSERT INTO v VALUES ('abcdef');
+-- backs: skills/serenedb-sql/SKILL.md, skills/serenedb-sql/references/semantics.md, skills/serenedb-review/SKILL.md
+CREATE TABLE v (s VARCHAR(2), checked VARCHAR(2) CHECK (length(checked) <= 2));
+INSERT INTO v (s) VALUES ('abcdef');
+INSERT INTO v (checked) VALUES ('abcdef');
 SELECT s FROM v;
 -- expect:
 -- abcdef

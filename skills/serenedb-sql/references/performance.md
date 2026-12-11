@@ -10,7 +10,7 @@ with these notes.
 | `cookbook/performance/how_to_tune_workloads.md` | the threads and spilling advice applies; the connection and version notes are for the embedded library |
 | `cookbook/performance/oom.md` | yes |
 | `cookbook/performance/join_operations.md` | yes |
-| `cookbook/performance/schema.md` | yes: keys slow every load and update, so add them after a bulk load |
+| `cookbook/performance/schema.md` | yes: keys slow every load and update. Add them after a load of many transactions, and before one large `COPY` |
 | `cookbook/performance/indexing.md` | yes |
 | `cookbook/performance/file_formats.md` | yes |
 | `cookbook/performance/profiling.md` | yes, but its sample output uses an older plan layout |

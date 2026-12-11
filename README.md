@@ -25,15 +25,17 @@ npx skills add serenedb/agent-skills
 | Skill | What it covers |
 |---|---|
 | `serenedb-docs` | Finding, reading and checking the SereneDB docs: which docs backend to use, how to look up a name, an error or a question, and how to verify SQL before handing it over |
-| `serenedb-search` | Inverted indexes, full-text queries, BM25, text analysis, facets, highlighting, vector, hybrid and geo search, and porting from Elasticsearch or PostgreSQL full-text search |
+| `serenedb-search` | Inverted indexes, full-text queries, BM25, text analysis, facets, highlighting, vector, hybrid and geo search, measuring and tuning relevance, and porting from Elasticsearch or PostgreSQL full-text search |
+| `serenedb-ai` | Calling language and embedding models from SQL to label, summarize or embed rows, question answering over your documents (RAG) and measuring its retrieval |
 | `serenedb-data` | Files, object stores and secrets, Iceberg, PostgreSQL and ClickHouse sources, bulk loading and indexing data in place |
 | `serenedb-setup` | Installing, running, connecting, configuring and securing a server, and enabling the MCP endpoint |
 | `serenedb-sql` | Porting PostgreSQL SQL, the differences that fail quietly, transactions and settings, introspection and slow queries |
 | `serenedb-query` | Running SQL on a server with the right defaults: checked first, read-only unless you ask, bounded output |
 | `serenedb-files` | Inspecting, profiling and converting data files locally with `serenedb shell`, before loading them |
 | `serenedb-apps` | Application code: drivers, ORMs, parameters for decimals and vectors, bulk loads from code, search and RAG with langchain-serenedb |
-| `serenedb-observability` | SereneDB as an OpenTelemetry backend: OTLP ingest, the otel tables, log, trace and metric queries, Grafana, retention |
+| `serenedb-observability` | SereneDB as an OpenTelemetry backend: OTLP ingest, the otel tables, log, trace and metric queries, finding the cause of an incident, tokens and tool calls of LLM agents, Grafana, retention |
 | `serenedb-ops` | Backups, restores, upgrades, monitoring, logs, limits and index maintenance on a running server |
+| `serenedb-review` | Reviewing a schema, its indexes and queries before a load or a release, with evidence for each finding |
 
 ## How the skills use the docs
 

@@ -1,16 +1,22 @@
 import base64
+import contextlib
 import gzip
+import http.server
 import importlib.util
 import json
 import os
+import re
+import socket
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
 from decimal import Decimal
 
 DB = "probe_py"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
 class Skip(Exception):
@@ -84,6 +90,70 @@ def send(method, url, body, headers):
 def post(url, body, headers):
     status, payload, _ = send("POST", url, body, headers)
     return status, payload
+
+
+def sql_blocks(path, names):
+    with open(os.path.join(ROOT, path)) as f:
+        text = f.read()
+    for name, value in names.items():
+        text = text.replace(f"<{name}>", value)
+    return re.findall(r"^```sql\n(.*?)^```", text, re.S | re.M)
+
+
+def plan_of(conn, query):
+    return "\n".join(row[-1] for row in conn.execute("EXPLAIN " + query).fetchall())
+
+
+class ModelStub(http.server.BaseHTTPRequestHandler):
+    """Answers like a model provider and keeps the texts it was sent."""
+
+    def log_message(self, *_):
+        pass
+
+    def do_POST(self):
+        request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        text = request["input"] if "input" in request else request["messages"][-1]["content"]
+        self.server.texts.append(text)
+        status, answer = 200, {}
+        if "refuse me" in text:
+            status = 400
+        elif self.path == "/v1/embeddings":
+            answer["data"] = [{"index": i, "embedding": [t.count("refund"), t.count("ship"), 1]}
+                              for i, t in enumerate(text)]
+        elif self.path == "/v1/chat/completions":
+            reply = json.dumps({"category": "billing", "match": True, "score": 0.5})
+            answer["choices"] = [{"message": {"content": reply if "response_format" in request else "an answer"}}]
+        else:
+            status = 404
+        payload = json.dumps(answer).encode()
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+
+class ModelServer(http.server.ThreadingHTTPServer):
+    request_queue_size = 128
+
+
+@contextlib.contextmanager
+def model(conn, path=""):
+    stub = ModelServer(("127.0.0.1", 0), ModelStub)
+    stub.texts, stub.secret = [], f"probe_model_{stub.server_port}"
+    threading.Thread(target=stub.serve_forever, daemon=True).start()
+    conn.execute(f"CREATE SECRET {stub.secret} (TYPE openai, model 'm', "
+                 f"base_url 'http://127.0.0.1:{stub.server_port}{path}')")
+    try:
+        conn.execute("SET sdb_ai_max_retries = 0")
+        answer = error_of(lambda: conn.execute(f"SELECT ai_embed('x', 'm', secret_name := '{stub.secret}')"))
+        if not stub.texts:
+            raise Skip(f"the server can't reach a model on this machine: {answer}")
+        stub.texts.clear()
+        yield stub
+    finally:
+        conn.execute(f"DROP SECRET {stub.secret}")
+        stub.shutdown()
+        stub.server_close()
 
 
 def psycopg_decimal_parameter_works(ctx):
@@ -394,6 +464,248 @@ def sqlalchemy_behaviour(ctx):
         engine.dispose()
 
 
+def ai_requests(ctx):
+    with ctx.connect() as conn, model(conn) as stub:
+        secret = f"secret_name := '{stub.secret}'"
+        ask = f"ai_generate(body, {secret})"
+        conn.execute("CREATE TABLE probe_ai AS SELECT i AS id, 'text ' || i AS body FROM range(40) t(i)")
+        conn.execute(f"CREATE VIEW probe_ai_view AS SELECT id, {ask} AS answer FROM probe_ai")
+
+        def requests(query):
+            stub.texts.clear()
+            conn.execute(query)
+            return len(stub.texts)
+        sent = {
+            "every row": requests(f"SELECT {ask} FROM probe_ai"),
+            "LIMIT": requests(f"SELECT {ask} FROM probe_ai LIMIT 5"),
+            "ORDER BY and LIMIT": requests(f"SELECT {ask} FROM probe_ai ORDER BY id LIMIT 5"),
+            "both in a subquery": requests(f"SELECT {ask} FROM (SELECT * FROM probe_ai ORDER BY id LIMIT 5) t"),
+            "a plain condition": requests(f"SELECT id FROM probe_ai WHERE ai_filter(body, 'is it short?', {secret}) AND id < 5"),
+            "another column of a view": requests("SELECT id FROM probe_ai_view"),
+            "ai_embed": requests(f"SELECT ai_embed(body, 'm', {secret}) FROM probe_ai"),
+            "ai_similarity": requests(f"SELECT ai_similarity(body, 'x', 'm', {secret}) FROM probe_ai"),
+        }
+    return expect_equal(sent, {"every row": 40, "LIMIT": 5, "ORDER BY and LIMIT": 40, "both in a subquery": 5,
+                               "a plain condition": 5, "another column of a view": 40, "ai_embed": 1,
+                               "ai_similarity": 1})
+
+
+def ai_failed_rows(ctx):
+    with ctx.connect() as conn, model(conn) as stub:
+        conn.execute("CREATE TABLE probe_ai_fill (id INT PRIMARY KEY, body TEXT, label TEXT)")
+        conn.execute("INSERT INTO probe_ai_fill (id, body) VALUES (1, 'a'), (2, 'refuse me'), (3, NULL), (4, 'b')")
+
+        def fill(labels):
+            stub.texts.clear()
+            conn.execute(f"UPDATE probe_ai_fill SET label = ai_classify(body, {labels}, secret_name := '{stub.secret}') "
+                         "WHERE label IS NULL")
+
+        def outcome():
+            labelled = conn.execute("SELECT string_agg(id::text, ',' ORDER BY id) FROM probe_ai_fill WHERE label = 'billing'")
+            return labelled.fetchone()[0], len(stub.texts)
+        problem = expect_error(lambda: fill("['billing', 'bug']"), "HTTP 400") or expect_equal(outcome()[0], None)
+        if problem:
+            return f"a failed row: {problem}"
+        conn.execute("SET sdb_ai_throw_on_error = false")
+        seen = []
+        for labels in ("['bug', 'question']", "['billing', 'bug']", "['billing', 'bug']"):
+            fill(labels)
+            seen.append(outcome())
+        problem = expect_equal(seen, [(None, 3), ("1,4", 3), ("1,4", 1)])
+        if problem:
+            return f"no label fits, then one fits, then again: {problem}"
+        conn.execute("SET sdb_ai_max_api_calls_per_query = 1")
+        return expect_error(lambda: conn.execute(f"SELECT ai_generate('text ' || i, secret_name := '{stub.secret}') "
+                                                 "FROM range(9) t(i)"), "sdb_ai_max_api_calls_per_query")
+
+
+def ai_arguments(ctx):
+    with ctx.connect() as conn, model(conn) as stub:
+        secret = f"secret_name := '{stub.secret}'"
+        row = conn.execute(f"SELECT ai_embed(%s, 'm', {secret})::FLOAT[3], ai_generate(%s, {secret})",
+                           ("a refund", "b")).fetchone()
+        problem = expect_equal((row, sorted(map(str, stub.texts))),
+                               (([1.0, 0.0, 1.0], "an answer"), ["['a refund']", "b"]))
+        if problem:
+            return f"texts as parameters: {problem}"
+        for call in (f"ai_rerank(%s, 'b', {secret})", f"ai_classify('b', [%s, 'bug'], {secret})",
+                     f"ai_generate('b', system_prompt := %s, {secret})"):
+            problem = expect_error(lambda: conn.execute(f"SELECT {call}", ("x",)), "must be a constant value")
+            if problem:
+                return f"{call}: {problem}"
+        with conn.transaction():
+            conn.execute("SELECT set_config('app.query', %s, true)", ("refund",))
+            score = conn.execute(f"SELECT ai_rerank(current_setting('app.query'), 'b', {secret})").fetchone()[0]
+        problem = expect_equal(score, 0.5)
+        if problem:
+            return f"current_setting: {problem}"
+        for name in ("ai_complete", "ai_summarize"):
+            problem = expect_error(lambda: conn.execute(f"SELECT {name}('x')"), f"{name} does not exist")
+            if problem:
+                return f"{name}: {problem}"
+        conn.execute("CREATE TABLE probe_ai_stored (body TEXT, emb FLOAT[3] GENERATED ALWAYS AS "
+                     f"(ai_embed(body, 'm', {secret})::FLOAT[3]) STORED)")
+        insert = "INSERT INTO probe_ai_stored (body) VALUES (%s)"
+        conn.execute(insert, ("ship it",))
+        problem = (expect_equal(conn.execute("SELECT emb FROM probe_ai_stored").fetchall(), [([0.0, 1.0, 1.0],)])
+                   or expect_error(lambda: conn.execute(insert, ("refuse me",)), "HTTP 400")
+                   or expect_error(lambda: conn.execute("ALTER TABLE probe_ai_stored ADD COLUMN n INT "
+                                                        "GENERATED ALWAYS AS (length(body)) STORED"), "generated columns"))
+        if problem:
+            return f"a stored generated column: {problem}"
+        conn.execute("SET sdb_ai_throw_on_error = false")
+        conn.execute(insert, ("refuse me",))
+        stub.texts.clear()
+        conn.execute("UPDATE probe_ai_stored SET body = body WHERE emb IS NULL")
+        if stub.texts != [["refuse me"]]:
+            return f"updating the text sent {stub.texts}"
+    with ctx.connect() as conn, model(conn, path="/v1") as stub:
+        problem = expect_error(lambda: conn.execute(f"SELECT ai_generate('x', secret_name := '{stub.secret}')"), "HTTP 404")
+    return f"a base_url that ends in /v1: {problem}" if problem else None
+
+
+def ai_secrets_and_roles(ctx):
+    serened = os.path.join(os.path.dirname(ctx.serenedb or ""), "serened")
+    if not os.path.isfile(serened):
+        raise Skip("needs serened next to the --serenedb binary")
+    psycopg = ctx.psycopg()
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+
+    def connect(user="postgres"):
+        return psycopg.connect(f"host=127.0.0.1 port={port} user={user} password=probe-pass dbname=postgres", autocommit=True)
+
+    @contextlib.contextmanager
+    def server_of_its_own(data):
+        process = subprocess.Popen([serened, data, f"--listen=postgres://127.0.0.1:{port}"],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            deadline = time.monotonic() + 60
+            while error_of(lambda: connect().close()):
+                if process.poll() is not None or time.monotonic() > deadline:
+                    raise RuntimeError("serened did not start")
+                time.sleep(0.1)
+            yield
+        finally:
+            process.terminate()
+            process.wait()
+
+    def ask(conn, secret):
+        return conn.execute(f"SELECT ai_generate('x', secret_name := '{secret}')").fetchone()[0]
+    with tempfile.TemporaryDirectory() as data:
+        with server_of_its_own(data), connect() as admin, model(admin) as stub:
+            options = f"(TYPE openai, base_url 'http://127.0.0.1:{stub.server_port}', model 'm')"
+            admin.execute(f"CREATE SECRET probe_plain {options}")
+            admin.execute(f"CREATE PERSISTENT SECRET probe_kept {options}")
+            admin.execute("CREATE SECRET probe_far (TYPE openai, base_url 'http://model.invalid', model 'm')")
+            admin.execute("CREATE ROLE probe_app LOGIN PASSWORD 'probe-pass'")
+            admin.execute("ALTER ROLE probe_app SET sdb_ai_text_default_secret = 'probe_kept'")
+            with connect("probe_app") as app:
+                problem = (expect_error(lambda: ask(admin, "probe_far"), "insecure endpoint")
+                           or expect_error(lambda: ask(app, "probe_kept"), "permission denied for secret")
+                           or expect_error(lambda: app.execute("SELECT ai_generate('x')"), "no secret given")
+                           or expect_error(lambda: app.execute("SET sdb_ai_allow_insecure_endpoint = true"), "permission denied"))
+            if problem:
+                return problem
+            admin.execute("SET GLOBAL sdb_ai_allow_insecure_endpoint = true")
+            if "insecure endpoint" in error_of(lambda: ask(admin, "probe_far")):
+                return "sdb_ai_allow_insecure_endpoint no longer allows plain http"
+            for kind in ("text", "embedding"):
+                admin.execute(f"SET GLOBAL sdb_ai_{kind}_default_secret = 'probe_kept'")
+            with connect("probe_app") as app:
+                row = app.execute("SELECT ai_generate('x'), ai_embed('ship', 'm')::FLOAT[3]").fetchone() + (ask(app, "probe_kept"),)
+            problem = expect_equal(row, ("an answer", [0.0, 1.0, 1.0], "an answer"))
+            if problem:
+                return f"a role with the default secret: {problem}"
+        with server_of_its_own(data), connect() as admin:
+            admin.execute("SET sdb_ai_max_retries = 0")
+            errors = {secret: "not found" in error_of(lambda: ask(admin, secret)) for secret in ("probe_plain", "probe_kept")}
+            default = admin.execute("SELECT current_setting('sdb_ai_text_default_secret')").fetchone()[0]
+    return expect_equal((errors, default), ({"probe_plain": True, "probe_kept": False}, ""))
+
+
+def rag_skeleton(ctx):
+    question = "How long does a refund take?"
+    with ctx.connect() as conn, model(conn) as stub:
+        build, answer = sql_blocks("skills/serenedb-ai/references/rag.md", {
+            "articles": "probe_articles", "id": "id", "body": "body", "n": "3", "embedding model": "m", "secret": stub.secret})
+        conn.execute("CREATE TABLE probe_articles (id INT, body TEXT)")
+        conn.execute("INSERT INTO probe_articles VALUES (7, E'Ask first.\n\nA refund takes five days.'), "
+                     "(8, 'We ship on Mondays.'), (9, NULL)")
+        conn.execute(build)
+        conn.execute("PREPARE probe_answer AS " + answer)
+        plan = plan_of(conn, f"EXECUTE probe_answer('{question}')")
+        if plan.count("Score:") != 2 or plan.count("Top: 50") != 2 or "Exact:" in plan:
+            return f"a branch no longer reads the index: {plan}"
+        stub.texts.clear()
+        conn.execute(f"EXECUTE probe_answer('{question}')")
+        prompt = stub.texts[-1]
+    if not prompt.startswith(f"Question: {question}\n\nArticles:\n[7] A refund takes five days.\n\n"):
+        return f"the best chunk no longer comes first: {prompt!r}"
+    return None if "[8] We ship on Mondays." in prompt else f"the prompt lost a chunk: {prompt!r}"
+
+
+def knn_shapes(ctx):
+    vector = "[5, 5, 1]::FLOAT[3]"
+    distance = f"emb <=> {vector}"
+    served = [
+        f"SELECT id FROM probe_knn ORDER BY {distance} LIMIT 3",
+        f"SELECT id, {distance} AS d FROM probe_knn WHERE grp < 3 ORDER BY d LIMIT 3",
+        f"SELECT id, round(d::NUMERIC, 3) AS r FROM (SELECT id, {distance} AS d FROM probe_knn ORDER BY d LIMIT 3) t "
+        "ORDER BY r, id",
+        f"SELECT name FROM (SELECT grp, {distance} AS d FROM probe_knn ORDER BY d LIMIT 3) t "
+        "JOIN probe_grp USING (grp) ORDER BY d",
+    ]
+    read_every_row = [
+        f"SELECT id FROM probe_knn ORDER BY {distance}, id LIMIT 3",
+        f"SELECT id, round(({distance})::NUMERIC, 3) AS d FROM probe_knn ORDER BY d LIMIT 3",
+        f"SELECT id FROM probe_knn ORDER BY 1 - ({distance}) DESC LIMIT 3",
+        f"WITH q AS (SELECT {vector} AS v) SELECT id FROM probe_knn, q ORDER BY emb <=> v LIMIT 3",
+        f"SELECT id FROM probe_knn ORDER BY emb <=> (SELECT {vector}) LIMIT 3",
+        f"SELECT id FROM probe_knn JOIN probe_grp USING (grp) ORDER BY {distance} LIMIT 3",
+        f"SELECT id FROM probe_knn WHERE grp IN (SELECT grp FROM probe_grp) ORDER BY {distance} LIMIT 3",
+    ]
+    with ctx.connect() as conn:
+        conn.execute("CREATE TABLE probe_knn AS SELECT i AS id, i % 7 AS grp, [i, i % 7, 1]::FLOAT[3] AS emb FROM range(1000) t(i)")
+        conn.execute("CREATE TABLE probe_grp AS SELECT i AS grp, 'group ' || i AS name FROM range(7) t(i)")
+        conn.execute("CREATE INDEX probe_knn_idx ON probe_knn USING inverted (id, grp, emb hnsw (metric = 'cosine'))")
+        changed = [query for query in served if "TOP_N" in plan_of(conn, query)]
+        changed += [query for query in read_every_row if "TOP_N" not in plan_of(conn, query)]
+    return f"the planner decides otherwise on {changed}" if changed else None
+
+
+def load_order(ctx):
+    rows = ("SELECT i, 'SKU-' || i, 'name ' || hash(i) % 5000 || ' ' || hash(i * 7) % 5000, "
+            "'words ' || hash(i * 3) % 20000 || ' ' || hash(i * 5) % 20000 FROM range({}, {}) t(i)")
+    one = [rows.format(0, 200000)]
+    many = [rows.format(i * 1000, i * 1000 + 1000) for i in range(50)]
+    with ctx.connect() as conn:
+        conn.execute("CREATE TEXT SEARCH DICTIONARY probe_load_en AS split_text(case := 'lower') WITH (frequency, norm)")
+        tables = []
+
+        def seconds(selects, keys_first):
+            table = f"probe_load_{len(tables)}"
+            tables.append(table)
+            conn.execute(f"CREATE TABLE {table} (id INT, sku TEXT, name TEXT, body TEXT)")
+            load = [f"INSERT INTO {table} {select}" for select in selects]
+            keys = [f"ALTER TABLE {table} ADD PRIMARY KEY (id)", f"ALTER TABLE {table} ADD UNIQUE (sku)",
+                    f"CREATE INDEX {table}_idx ON {table} USING inverted (id, sku, name probe_load_en, body probe_load_en)"]
+            marks = [time.monotonic()]
+            for step in (keys, load) if keys_first else (load, keys):
+                for statement in step:
+                    conn.execute(statement)
+                marks.append(time.monotonic())
+            return marks[2] - marks[0], marks[2] - marks[1] if keys_first else marks[1] - marks[0]
+        first = min(seconds(one, True) for _ in range(2))[0]
+        after = min(seconds(one, False) for _ in range(2))[0]
+        if first > after:
+            return f"one statement: {first:.2f} s with the keys in place, {after:.2f} s with the keys added afterwards"
+        indexed = min(seconds(many, True)[1] for _ in range(2))
+        bare = min(seconds(many, False)[1] for _ in range(2))
+    return f"many transactions: {indexed:.2f} s into an indexed table, {bare:.2f} s into a bare one" if indexed < bare else None
+
+
 def http_login_schemes(ctx):
     if not ctx.http:
         raise Skip("pass --http with the ?api=mcp endpoint")
@@ -526,6 +838,82 @@ def otel_ingest(ctx):
     return None if read_only[0] == 403 else f"expected 403 for a role that can only read, got {read_only[0]}"
 
 
+def telemetry_skeletons(ctx):
+    if not ctx.otel:
+        raise Skip("pass --otel with the ?api=otel endpoint")
+    service, start = f"probe{time.time_ns()}", 978350400
+    window = {"start": "2001-01-01 12:00:00", "30 minutes before": "2001-01-01 11:30:00",
+              "30 minutes after": "2001-01-01 12:30:00", "service": service}
+
+    def export(signal, resource, scope, records):
+        attributes = [{"key": "service.name", "value": {"stringValue": service}}]
+        body = {resource: [{"resource": {"attributes": attributes}, scope: [records]}]}
+        status, answer = post(f"{ctx.otel}/v1/{signal}", json.dumps(body).encode(),
+                              {"Content-Type": "application/json", **ctx.authorization()})
+        if status != 200:
+            raise RuntimeError(f"/v1/{signal} answered {status} {answer[:200]!r}")
+
+    def span(trace, number, name, at, ms, status=0, **attributes):
+        nanos = (start + at) * 10**9
+        return {"traceId": f"{trace:032x}", "spanId": f"{trace * 10 + number:016x}", "name": name, "kind": 2,
+                "parentSpanId": f"{trace * 10 + 1:016x}" if number > 1 else "", "status": {"code": status},
+                "startTimeUnixNano": str(nanos), "endTimeUnixNano": str(nanos + ms * 10**6),
+                "attributes": [{"key": key.replace("__", "."), "value": {"stringValue": str(value)}}
+                               for key, value in attributes.items()]}
+    spans, logs = [], []
+    for trace in range(1, 91):
+        at, shard = (trace - 31) * 10, trace % 2
+        slow = at >= 0 and shard == 1
+        spans += [span(trace, 1, "GET /probe", at, 950 if slow else 70, trace % 3, http__route="/probe"),
+                  span(trace, 2, "query", at, 900 if slow else 20, db__shard=shard)]
+        if slow:
+            logs.append({"timeUnixNano": str((start + at) * 10**9), "severityText": "ERROR",
+                         "traceId": f"{trace:032x}", "body": {"stringValue": "pool exhausted"}})
+    tokens = {"gen_ai__request__model": service, "gen_ai__usage__output_tokens": 20}
+    spans += [span(99, 1, "invoke_agent", 0, 9, gen_ai__operation__name="invoke_agent", gen_ai__usage__input_tokens=1000, **tokens),
+              span(99, 2, "chat", 0, 5, gen_ai__operation__name="chat", gen_ai__usage__input_tokens=700, **tokens),
+              span(99, 3, "chat", 1, 5, gen_ai__operation__name="chat", gen_ai__usage__input_tokens=300, **tokens),
+              span(99, 4, "execute_tool", 2, 10**9, gen_ai__operation__name="execute_tool", gen_ai__tool__name=service)]
+    psycopg = ctx.psycopg()
+    with psycopg.connect(ctx.dsn("postgres"), autocommit=True) as conn:
+        try:
+            export("traces", "resourceSpans", "scopeSpans", {"spans": spans})
+            export("logs", "resourceLogs", "scopeLogs", {"logRecords": logs})
+            export("metrics", "resourceMetrics", "scopeMetrics", {"metrics": [{"name": "pool.used", "gauge": {
+                "dataPoints": [{"timeUnixNano": str(start * 10**9), "asDouble": 50}]}}]})
+            skill = "skills/serenedb-observability/references/"
+            slower, own_time, _, lines, gauges = [
+                conn.execute(block).fetchall() for block in sql_blocks(skill + "incident.md", {**window, "span": "GET /probe"})]
+            shared = conn.execute(sql_blocks(skill + "incident.md", {**window, "span": "query"})[2]).fetchall()
+            keys, usage, tools = [conn.execute(block).fetchall() for block in sql_blocks(skill + "llm-spans.md", window)]
+            problem = expect_equal({
+                "slower": {row[1]: (row[2], row[3], row[4] < row[5]) for row in slower if row[2]},
+                "own time": (own_time[0][1], round(float(own_time[0][3]))),
+                "shared": shared[0][:3],
+                "logs": lines[0][:4],
+                "gauges": [row[1:] for row in gauges],
+                "keys": "gen_ai.tool.name" in [row[0] for row in keys],
+                "usage": [tuple(map(int, row[2:])) for row in usage if row[1] == service],
+                "tools": tools[0][2],
+            }, {"slower": {"GET /probe": (30, 60, True), "query": (30, 60, True)}, "own time": ("query", 900),
+                "shared": ("db.shard", "1", 30), "logs": (service, "ERROR", "pool exhausted", 20),
+                "gauges": [("pool.used", 50.0)], "keys": True, "usage": [(1000, 40)], "tools": service})
+            if problem:
+                return problem
+            conn.execute("""SELECT "timestamp", end_timestamp, service_name, span_name, span_kind, duration_ns, span_id,
+                parent_span_id, status_code, status_message, span_attributes, resource_attributes, trace_id FROM otel_traces LIMIT 0""")
+            conn.execute("""SELECT "timestamp", service_name, body, severity_text, severity_number, log_attributes,
+                resource_attributes, trace_id, span_id FROM otel_logs LIMIT 0""")
+            row = conn.execute("""SELECT string_agg(DISTINCT status_code, ',' ORDER BY status_code),
+                count(span_attributes ->> 'http.route'), count(span_attributes -> 'http' ->> 'route'),
+                ts_lexize('otel_body_dict', 'timeout OR refused') FROM otel_traces WHERE service_name = %s""", (service,)).fetchone()
+            return (expect_equal(row, ("Error,Ok,Unset", 90, 0, ["timeout", "or", "refused"]))
+                    or expect_error(lambda: conn.execute("SELECT 1 FROM otel_metrics"), "otel_metrics does not exist"))
+        finally:
+            for table in ("otel_traces", "otel_logs", "otel_metrics_gauge"):
+                conn.execute(f"DELETE FROM {table} WHERE service_name = %s", (service,))
+
+
 def es_api(ctx):
     if not ctx.es:
         raise Skip("pass --es with the ?api=es endpoint")
@@ -610,6 +998,28 @@ def shell_and_psql_run_locally(ctx):
     }
     failed = [name for name, ok in checks.items() if not ok]
     return f"serenedb psql no longer {', '.join(failed)}: {out[:200]!r}" if failed else None
+
+
+def shell_reviews_a_schema(ctx):
+    out = shell(ctx, """CREATE TABLE p (id INT PRIMARY KEY, sku VARCHAR(5), name TEXT, emb FLOAT[]);
+CREATE TEXT SEARCH DICTIONARY en AS split_text(case := 'lower');
+CREATE INDEX p_idx ON p USING inverted (id, sku en, name en, emb);
+INSERT INTO p VALUES (1, 'RS-100-BL', 'running shoes', [1, 0]), (2, 'RS-100-RD', 'red socks', [0, 1]);
+EXPLAIN SELECT * FROM p_idx WHERE name @@ 'shoes' ORDER BY BM25(p_idx.tableoid) DESC;
+SELECT 'found-' || id AS v FROM p_idx WHERE sku @@ 'RS-100-BL' ORDER BY id;
+""", ":memory:")
+    missing = [part for part in ("ORDER_BY", "IRESEARCH_SCAN", "found-1", "found-2") if part not in out]
+    if missing:
+        return f"the shell no longer shows {missing}: {out[:300]!r}"
+    ddl, queries = sql_blocks("skills/serenedb-review/SKILL.md", {
+        "table": "good", "code": "sku", "text": "name", "price": "price", "vector": "emb", "n": "2", "dict": "good_en",
+        "index": "good_idx"})
+    script = ddl + "INSERT INTO good SELECT i, 'RS-' || i, 'running shoes', i, [i, 1] FROM range(1, 5000) t(i);\n"
+    for name, query, value in zip("abc", queries.splitlines(), ("'shoes'", "'RS-100'", "[1.5::DOUBLE, 0]")):
+        script += f"PREPARE {name} AS {query}\nEXPLAIN EXECUTE {name}({value});\n"
+    out = shell(ctx, script, ":memory:")
+    served = [out.count(part) for part in ("Top: 20, optimized", "Top: 10", "Index Filter", "TOP_N", "Column Filter")]
+    return expect_equal(served, [1, 1, 2, 0, 0])
 
 
 def shell_safe_mode_sandbox(ctx):
@@ -750,12 +1160,18 @@ SELECT getenv('HOME') IS NOT NULL AS has_getenv;
 
 
 PROBES = [
+    ("ai-requests", ai_requests,
+     ["skills/serenedb-ai/SKILL.md"]),
+    ("ai-failed-rows", ai_failed_rows,
+     ["skills/serenedb-ai/SKILL.md"]),
+    ("ai-arguments", ai_arguments,
+     ["skills/serenedb-ai/SKILL.md", "skills/serenedb-ai/references/rag.md"]),
     ("psycopg-decimal-parameter-works", psycopg_decimal_parameter_works,
      ["skills/serenedb-apps/references/drivers.md"]),
     ("psycopg-untyped-null-in-values", psycopg_untyped_null_in_values,
      ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
     ("psycopg-float-list-is-double", psycopg_float_list_is_double,
-     ["skills/serenedb-apps/SKILL.md", "skills/serenedb-search/references/vector-geo.md"]),
+     ["skills/serenedb-apps/SKILL.md", "skills/serenedb-search/references/vector-geo.md", "skills/serenedb-review/SKILL.md"]),
     ("psycopg-nested-transaction-fails", psycopg_nested_transaction_fails,
      ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
     ("psycopg-named-cursor-fails", psycopg_named_cursor_fails,
@@ -773,17 +1189,33 @@ PROBES = [
      ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
     ("sqlalchemy-behaviour", sqlalchemy_behaviour,
      ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
+    ("ai-secrets-and-roles", ai_secrets_and_roles,
+     ["skills/serenedb-ai/SKILL.md"]),
+    ("rag-skeleton", rag_skeleton,
+     ["skills/serenedb-ai/SKILL.md", "skills/serenedb-ai/references/rag.md", "skills/serenedb-search/SKILL.md",
+      "skills/serenedb-review/SKILL.md"]),
+    ("knn-shapes", knn_shapes,
+     ["skills/serenedb-search/SKILL.md", "skills/serenedb-search/references/plan.md", "skills/serenedb-review/SKILL.md",
+      "skills/serenedb-ai/SKILL.md", "skills/serenedb-ai/references/rag.md", "skills/serenedb-docs/references/errata.md"]),
+    ("load-order", load_order,
+     ["skills/serenedb-review/SKILL.md", "skills/serenedb-sql/references/performance.md",
+      "skills/serenedb-docs/references/errata.md"]),
     ("http-login-schemes", http_login_schemes,
      ["skills/serenedb-docs/references/mcp.md", "skills/serenedb-setup/SKILL.md"]),
     ("mcp-tools", mcp_tools,
      ["skills/serenedb-docs/SKILL.md", "skills/serenedb-docs/references/tools.md", "skills/serenedb-docs/references/mcp.md",
       "skills/serenedb-docs/references/errata.md"]),
     ("otel-ingest", otel_ingest,
-     ["skills/serenedb-observability/SKILL.md"]),
+     ["skills/serenedb-observability/SKILL.md", "skills/serenedb-observability/references/incident.md"]),
+    ("telemetry-skeletons", telemetry_skeletons,
+     ["skills/serenedb-observability/SKILL.md", "skills/serenedb-observability/references/incident.md",
+      "skills/serenedb-observability/references/llm-spans.md"]),
     ("es-api", es_api,
      ["skills/serenedb-search/references/elasticsearch.md"]),
     ("shell-and-psql-run-locally", shell_and_psql_run_locally,
      ["skills/serenedb-docs/SKILL.md", "skills/serenedb-docs/references/errata.md", "skills/serenedb-sql/SKILL.md"]),
+    ("shell-reviews-a-schema", shell_reviews_a_schema,
+     ["skills/serenedb-review/SKILL.md"]),
     ("shell-safe-mode-sandbox", shell_safe_mode_sandbox,
      ["skills/serenedb-files/SKILL.md"]),
     ("shell-picks-format-by-extension", shell_picks_format_by_extension,

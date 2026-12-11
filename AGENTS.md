@@ -77,10 +77,11 @@ When a probe fails, the server changed. Update every file on its `backs:`
 line first, then the probe's expectation, in the same change.
 
 Behavioral evals (`claude plugin eval . --judge-model sonnet`) call a model and
-cost money, about 3 USD per run of the suite. Run them when changing what a
-skill tells the agent to do, and add a case for every new trap. Every case has
-a `trigger` grader for the skill that should fire; check mechanical facts with
-`regex` graders and keep the `llm` grader for what needs judgement.
+cost money. The suite costs about 5.50 USD with `--runs 2 --ablation none` on
+Sonnet. Run them when changing what a skill tells the agent to do, and add a
+case for every new trap. Every case has a `trigger` grader for the skill that
+should fire; check mechanical facts with `regex` graders and keep the `llm`
+grader for what needs judgement.
 
 ## Commits
 

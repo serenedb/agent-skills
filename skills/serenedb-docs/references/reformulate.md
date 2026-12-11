@@ -13,6 +13,9 @@ column or run the hosted search with the original words.
 | query the index instead of the table | querying an inverted index |
 | search across multiple columns | to_tsquery field prefix multi field |
 | boost a clause | a ^ factor boost |
+| weight the title above the body | boost a field |
+| call an LLM from SQL | generate text with a model |
+| create embeddings in SQL | embedding model |
 | index parquet files | index external data |
 | read csv file | read_csv parameters |
 | set password | ALTER ROLE |

@@ -1,6 +1,6 @@
 {
   "name": "serenedb",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Skills that tell a coding agent which SereneDB docs page answers a task, what to check before it hands over SQL and which PostgreSQL habits fail in SereneDB.",
   "author": {
     "name": "SereneDB",
@@ -17,6 +17,8 @@
     "full-text-search",
     "bm25",
     "vector-search",
+    "embeddings",
+    "rag",
     "iceberg",
     "parquet",
     "mcp",
