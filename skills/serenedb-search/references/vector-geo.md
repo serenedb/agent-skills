@@ -5,14 +5,16 @@
 - **Column type.** Vectors must be `FLOAT[N]` with a fixed N; cast lists in a
   view if needed. `sql/indexes/inverted/vector-search.md#column-types`
 - **Index.** `emb ivf (metric = '<l2|cosine|ip|l1>')` or
-  `emb hnsw (metric = '...')` inside `USING inverted`; a bare `ivf` is an
-  error. `sql/indexes/inverted/vector-search.md#creating-a-vector-index`,
+  `emb hnsw (metric = '...')` inside `USING inverted`; a bare `ivf` and
+  one without `metric` are errors. `sql/indexes/inverted/vector-search.md#creating-a-vector-index`,
   `sql/indexes/inverted/vector-search.md#hnsw`
 - **Query skeleton.** `SELECT ... FROM <index or table> ORDER BY emb <-> q LIMIT k`.
-  Both use the index and return approximate neighbours, whatever the pages
-  say about the base table. `SET sdb_ann_force_exact = true` for exact ones.
-- **Operator.** Match it to the metric: `<->` l2, `<=>` cosine, `<#>` inner
-  product, `<+>` l1. `sql/functions/vector.md#choosing-a-metric`
+  Both use the index and return approximate neighbours.
+  `SET sdb_ann_force_exact = true` for exact ones. For an indexed view, name the
+  index: a kNN through the view computes every distance.
+  `sql/indexes/inverted/vector-search.md#k-nearest-neighbor-knn`
+- **Operator.** Match it to the metric. `<->` is l2 and `<=>` is cosine. `<#>`
+  is inner product and `<+>` is l1. `sql/functions/vector.md#choosing-a-metric`
 - **Quantization is on by default.** `l2`, `ip` and `cosine` indexes store
   `sq8` codes unless `quant` says otherwise; read the section before choosing
   another. `sql/indexes/inverted/vector-search.md#quantization`
@@ -41,12 +43,17 @@
   `sql/indexes/inverted/geospatial-search.md#creating-a-geospatial-index`
 - **Templates.** `encode_geojson` for shapes and GEOMETRY columns,
   `encode_geopoint` for JSON documents with latitude and longitude fields.
-- **Predicates.** `ST_Intersects`, `ST_Contains`, `ST_Distance_Between` and
-  `ST_Distance_Centroid` on an index are search predicates
-  (`sql/functions/search/geo.md`). The same names on GEOMETRY values are
-  scalar functions (`sql/functions/geometry.md`). Check which one
+- **Predicates.** `ST_Distance_Between` and `ST_Distance_Centroid` are search
+  predicates on an indexed column. `ST_Intersects` and `ST_Contains` are too
+  (`sql/functions/search/geo.md`), and they are also scalar functions on
+  GEOMETRY values (`sql/functions/geometry.md`). Check which one
   `describe_object` returned.
-- **Coordinate order.** It differs between GeoJSON, the `encode_geopoint`
-  options and the scalar geometry functions. Check each call against its own
-  page.
-- **Invalid geometries** index silently with no terms.
+- **Distance is a filter.** `ST_Distance_Centroid` works only in a WHERE
+  comparison and fails in `ORDER BY` or a select list. To sort by metres, use
+  `ST_Distance_Sphere`. `sql/functions/geometry.md#spheroidal-measurements`
+- **Coordinate order.** GeoJSON and WKT put longitude first.
+  `ST_Distance_Sphere` reads latitude first. `encode_geopoint` takes the
+  latitude and longitude fields by name. Check each call against its own page.
+- **Invalid geometries** index silently with no terms, and so does a
+  GeometryCollection.
+  `sql/indexes/inverted/geospatial-search.md#creating-a-geospatial-index`
