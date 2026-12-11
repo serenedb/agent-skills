@@ -8,7 +8,7 @@ description: >-
   a question from data stored there. Not for SQL over local files; see
   serenedb-files.
 license: Apache-2.0
-compatibility: Needs psql (or a PostgreSQL driver) and a reachable serened server.
+compatibility: Needs psql or a PostgreSQL driver, and a reachable SereneDB server.
 ---
 
 # Querying a SereneDB server
@@ -34,9 +34,11 @@ Follow the steps in order.
 psql -X -h 127.0.0.1 -p 7890 -U postgres -d postgres -Atc 'select version()'
 ```
 
-On "connection refused", check the port (7890, not 5432). On "password
-authentication failed" or "no password supplied", check the user
-(`-U postgres`). The serenedb-setup skill covers both.
+- **"Connection refused"**: check the port, which is 7890 by default.
+- **"password authentication failed" or "no password supplied"**: check the
+  user (`-U postgres`), then ask whether `postgres` has a password.
+
+The serenedb-setup skill covers both.
 
 ## 2. Write the SQL
 
@@ -54,8 +56,8 @@ authentication failed" or "no password supplied", check the user
 - Run MCP `check_sql` if the server has an MCP endpoint, or `EXPLAIN` through
   psql.
 - Fix what it reports before running anything.
-- A Valid plan still hides some runtime failures. When a search predicate sits
-  in a FILTER instead of an `IRESEARCH_SCAN`, the query will fail.
+- A Valid plan can still fail at run time: a FILTER that holds a search
+  predicate such as `@@` does. The serenedb-search skill reads such plans.
 
 ## 4. Bound the result
 
@@ -80,8 +82,8 @@ SQL
 - **Writes.** Only when the user asked for them. Show the statements first and
   drop `READ ONLY`.
 - **Settings.** Keep any the query needs as `SET LOCAL` inside the
-  transaction. A plain `SET` of an engine option is GLOBAL on a server and
-  changes every session.
+  transaction. A plain `SET` of some engine options is GLOBAL and changes
+  every session. `sql/statements/set/index.md#scopes`
 
 ## 6. Handle errors
 
