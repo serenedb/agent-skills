@@ -332,12 +332,30 @@ def mcp_tools(ctx):
     problem = expect_equal(names, ["check_sql", "describe_object", "list_docs", "list_objects", "read_doc", "search_docs"])
     if problem:
         return problem
-    call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
-            "params": {"name": "check_sql", "arguments": {"sql": "SELEC 1"}}}
-    status, payload = post(ctx.http + "/mcp", json.dumps(call).encode(),
-                           {"Content-Type": "application/json", **ctx.authorization()})
-    text = json.loads(payload)["result"]["content"][0]["text"]
-    return None if text.startswith("Invalid:") else f"check_sql answered {text[:80]!r}"
+
+    def tool(name, **arguments):
+        call = {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                "params": {"name": name, "arguments": arguments}}
+        _, answer = post(ctx.http + "/mcp", json.dumps(call).encode(),
+                         {"Content-Type": "application/json", **ctx.authorization()})
+        return json.loads(answer)["result"]["content"][0]["text"]
+
+    text = tool("check_sql", sql="SELEC 1")
+    if not text.startswith("Invalid:"):
+        return f"check_sql answered {text[:80]!r}"
+    runtime = tool("check_sql", sql="SELECT 1 / x FROM (VALUES (0)) t(x)")
+    if not runtime.startswith("Valid. The plan:"):
+        return f"check_sql answered a run-time failure with {runtime[:80]!r}"
+    if "No documentation at path" not in tool("read_doc", path="no/such-page.md"):
+        return "read_doc opened a missing path"
+    page = tool("read_doc", path="reference/settings.md")
+    if "(Cut at " not in page:
+        return "read_doc returned reference/settings.md whole"
+    anchor = tool("read_doc", path="sql/indexes/inverted/ranking.md#no-such-heading")
+    if not anchor.startswith("path: sql/indexes/inverted/ranking.md#Ranking\n"):
+        return f"read_doc answered a missing heading with {anchor[:80]!r}"
+    refused = tool("search_docs", query="bm25 -tfidf")
+    return None if "exclusion" in refused else f"search_docs accepted an exclusion: {refused[:80]!r}"
 
 
 def otel_ingest(ctx):
@@ -520,6 +538,69 @@ def shell_docs_offline(ctx):
     return None if "function" in out and "sql/functions/search/full-text.md" in out else f"unexpected output: {out[:200]}"
 
 
+def shell_docs_command(ctx):
+    if not ctx.serenedb:
+        raise Skip("pass --serenedb")
+
+    def docs(argument):
+        return subprocess.run([ctx.serenedb, "shell", "--safe", "-csv", "-c", f".docs {argument}"],
+                              capture_output=True, text=True, timeout=300)
+
+    misspelled = docs("ts_levenstein")
+    missing = docs("no/such-page.md")
+    checks = {
+        "fails a misspelled name": misspelled.returncode == 1 and "ts_levenshtein" in misspelled.stdout + misspelled.stderr,
+        "answers a missing path with search hits": missing.returncode == 0 and "Documentation matching" in missing.stdout,
+        "prints paths in menus": ".docs sql/" in docs("--kind tokenizer").stdout,
+    }
+    failed = [name for name, ok in checks.items() if not ok]
+    return f".docs no longer {', '.join(failed)}" if failed else None
+
+
+def shell_files(ctx):
+    with tempfile.TemporaryDirectory() as work:
+        source = os.path.join(work, "people.csv")
+        with open(source, "w") as f:
+            f.write("id,name\n1,ann\n")
+        open(os.path.join(work, "book.xlsx"), "w").close()
+        out = shell(ctx, f"""COPY (FROM '{source}') TO '{work}/bare.csv' (FORMAT csv);
+COPY (FROM '{source}') TO '{work}/out.tsv' (FORMAT csv, HEADER, DELIMITER E'\\t');
+COPY (FROM '{source}') TO '{work}/bad.tsv' (FORMAT csv, HEADER, DELIMITER '\\t');
+COPY (FROM '{source}') TO '{work}/out.avro' (FORMAT avro);
+SELECT name || '-avro' AS v FROM read_avro('{work}/out.avro');
+COPY (FROM '{source}') TO '{work}/out.parquet' (FORMAT parquet, COMPRESSION zstd);
+SELECT 'rows-' || num_rows AS v FROM parquet_file_metadata('{work}/*.parquet');
+FROM '{work}/book.xlsx';
+COPY (SELECT 1 AS x) TO '{work}/new.xlsx';
+FROM st_read('{work}/x.shp');
+ATTACH '{work}/x.sqlite' AS s (TYPE sqlite);
+INSTALL excel;
+SELECT getenv('HOME') IS NOT NULL AS has_getenv;
+""", ":memory:", "-csv")
+
+        def written(name):
+            with open(os.path.join(work, name)) as f:
+                return f.read()
+
+        checks = {
+            "writes CSV without a header": written("bare.csv") == "1,ann\n",
+            "writes TSV with E'\\t'": written("out.tsv") == "id\tname\n1\tann\n",
+            "refuses '\\t' as a delimiter": "delimiter must be a single one-byte character" in out,
+            "reads Avro": "ann-avro" in out,
+            "counts Parquet rows from metadata": "rows-1" in out,
+            "refuses to read xlsx": "No extension found that is capable of reading" in out,
+            "refuses to write xlsx": "Copy Function with name xlsx does not exist" in out,
+            "has no st_read": "Table Function with name st_read does not exist" in out,
+            "has no SQLite": 'Unrecognized storage type "sqlite"' in out,
+            "has no INSTALL": 'syntax error at or near "excel"' in out,
+            "has getenv": "has_getenv\ntrue" in out,
+        }
+        database = shell(ctx, "SELECT 1;\n", os.path.join(work, "my.db"), "-csv")
+        checks["opens no database files"] = "opens no database files" in database
+    failed = [name for name, ok in checks.items() if not ok]
+    return f"the shell no longer {', '.join(failed)}" if failed else None
+
+
 PROBES = [
     ("psycopg-decimal-parameter-works", psycopg_decimal_parameter_works,
      ["skills/serenedb-apps/references/drivers.md"]),
@@ -542,17 +623,22 @@ PROBES = [
     ("sqlalchemy-behaviour", sqlalchemy_behaviour,
      ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
     ("mcp-tools", mcp_tools,
-     ["skills/serenedb-docs/SKILL.md", "skills/serenedb-docs/references/tools.md", "skills/serenedb-docs/references/mcp.md"]),
+     ["skills/serenedb-docs/SKILL.md", "skills/serenedb-docs/references/tools.md", "skills/serenedb-docs/references/mcp.md",
+      "skills/serenedb-docs/references/errata.md"]),
     ("otel-ingest", otel_ingest,
      ["skills/serenedb-observability/SKILL.md", "skills/serenedb-docs/references/errata.md"]),
     ("es-api", es_api,
      ["skills/serenedb-search/references/elasticsearch.md"]),
     ("shell-and-psql-run-locally", shell_and_psql_run_locally,
-     ["skills/serenedb-docs/SKILL.md", "skills/serenedb-sql/SKILL.md"]),
+     ["skills/serenedb-docs/SKILL.md", "skills/serenedb-docs/references/errata.md", "skills/serenedb-sql/SKILL.md"]),
     ("shell-safe-mode-sandbox", shell_safe_mode_sandbox,
      ["skills/serenedb-files/SKILL.md"]),
     ("shell-macro-needs-no-schema", shell_macro_needs_no_schema,
      ["skills/serenedb-files/SKILL.md"]),
     ("shell-docs-offline", shell_docs_offline,
      ["skills/serenedb-docs/SKILL.md", "skills/serenedb-docs/references/tools.md"]),
+    ("shell-docs-command", shell_docs_command,
+     ["skills/serenedb-docs/SKILL.md", "skills/serenedb-docs/references/tools.md"]),
+    ("shell-files", shell_files,
+     ["skills/serenedb-files/SKILL.md", "skills/serenedb-data/SKILL.md"]),
 ]
