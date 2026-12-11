@@ -24,15 +24,58 @@ SELECT :'LAST_ERROR_MESSAGE' LIKE 'Scalar Function with name getenv does not exi
 -- probe: no-s3-credential-chain
 -- backs: skills/serenedb-data/SKILL.md, skills/serenedb-files/SKILL.md
 CREATE SECRET probe_chain (TYPE s3, PROVIDER credential_chain);
-SELECT :'LAST_ERROR_MESSAGE' LIKE 'Secret provider "credential_chain" for type "s3" does not exist%';
+SELECT :'LAST_ERROR_MESSAGE' LIKE 'Secret provider "credential_chain" not found for type "s3"%';
+-- expect:
+-- t
+
+-- probe: azure-credential-chain
+-- backs: skills/serenedb-data/SKILL.md
+\o /dev/null
+CREATE SECRET probe_azure (TYPE azure, PROVIDER credential_chain, ACCOUNT_NAME 'probe');
+\o
+SELECT provider FROM sdb_secrets() WHERE name = 'probe_azure';
+\o /dev/null
+DROP SECRET probe_azure;
+\o
+-- expect:
+-- credential_chain
+
+-- probe: attach-needs-a-type-and-server-options-are-fixed
+-- backs: skills/serenedb-data/SKILL.md
+ATTACH 'host=127.0.0.1 port=1 dbname=postgres' AS probe_untyped;
+SELECT :'LAST_ERROR_MESSAGE' LIKE '%DuckDB database files are not supported%';
+CREATE SERVER probe_srv FOREIGN DATA WRAPPER postgres_fdw OPTIONS (host '127.0.0.1', port 1);
+SELECT :'LAST_ERROR_MESSAGE' LIKE 'syntax error at or near "1"%';
+CREATE SERVER probe_srv FOREIGN DATA WRAPPER postgres_fdw OPTIONS (host '127.0.0.1', port '1', dbname 'postgres');
+SELECT :'LAST_ERROR_MESSAGE' LIKE 'Unable to connect to Postgres%', (SELECT count(*) FROM pg_foreign_server WHERE srvname = 'probe_srv');
+ALTER SERVER probe_srv OPTIONS (SET port '2');
+SELECT :'LAST_ERROR_MESSAGE' LIKE 'syntax error at or near "OPTIONS"%';
+-- expect:
+-- t
+-- t
+-- t|0
+-- t
+
+-- probe: urls-need-a-server-file-role
+-- backs: skills/serenedb-data/SKILL.md
+DROP ROLE IF EXISTS probe_url;
+CREATE ROLE probe_url;
+SET ROLE probe_url;
+SELECT * FROM read_text('https://127.0.0.1:1/x');
+SELECT :'LAST_ERROR_MESSAGE' LIKE 'permission denied to access%';
+RESET ROLE;
+DROP ROLE probe_url;
 -- expect:
 -- t
 
 -- probe: install-refused
 -- backs: skills/serenedb-data/SKILL.md, skills/serenedb-files/SKILL.md
 INSTALL excel;
-SELECT :'LAST_ERROR_MESSAGE' LIKE 'INSTALL is not supported by SereneDB%issues/887%';
+SELECT :'LAST_ERROR_MESSAGE' LIKE 'syntax error at or near "excel"%';
+LOAD httpfs;
+SELECT :'LAST_ERROR_MESSAGE' LIKE 'syntax error at or near "httpfs"%';
 -- expect:
+-- t
 -- t
 
 -- probe: copy-csv-has-no-header
