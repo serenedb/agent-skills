@@ -171,7 +171,49 @@ def psycopg_nested_values(ctx):
         problem = expect_equal(row, (("1", "x"), {"a": 1, "b": "x"}, [1, 2]))
         if problem:
             return problem
+        conn.execute("DROP TABLE IF EXISTS probe_jsonb")
+        conn.execute("CREATE TABLE probe_jsonb (doc JSONB)")
+        conn.execute("INSERT INTO probe_jsonb VALUES (%s)", (Jsonb({"a": 1}),))
+        problem = expect_equal(conn.execute("SELECT doc, pg_typeof(doc) FROM probe_jsonb").fetchone(), ({"a": 1}, "json"))
+        if problem:
+            return f"jsonb column: {problem}"
+        for call in ("jsonb_build_object('a', 1)", "'{}'::JSONB @> '{}'::JSONB"):
+            problem = expect_error(lambda: conn.execute(f"SELECT {call}").fetchone(), "does not exist", "No function matches")
+            if problem:
+                return f"{call}: {problem}"
         return expect_equal(conn.execute("SELECT %s", (Jsonb({"a": 1}),)).fetchone(), ({"a": 1},))
+
+
+def python_timestamp_ns(ctx):
+    query = "SELECT TIMESTAMP_NS '2026-01-01 00:00:00.123456789'"
+    with ctx.connect() as conn:
+        problem = expect_error(lambda: conn.execute(query).fetchone(), "microsecond must be in 0..999999")
+        if problem:
+            return f"psycopg text: {problem}"
+        problem = expect_equal(conn.cursor(binary=True).execute(query).fetchone()[0].microsecond, 123456)
+        if problem:
+            return f"psycopg binary: {problem}"
+        problem = expect_equal(conn.execute(query.replace("SELECT ", "SELECT epoch_ns(") + ")").fetchone()[0] % 1000, 789)
+        if problem:
+            return f"epoch_ns: {problem}"
+        problem = expect_error(lambda: conn.execute("SELECT TIMESTAMP_NS '2026-01-01 00:00:00' < now()").fetchone(),
+                               "Cannot compare values of type TIMESTAMP_NS")
+        if problem:
+            return f"uncast now(): {problem}"
+    try:
+        import psycopg2
+    except ImportError:
+        raise Skip("pip install psycopg2-binary")
+    conn = psycopg2.connect(ctx.dsn())
+    try:
+        def read():
+            cur = conn.cursor()
+            cur.execute(query)
+            return cur.fetchone()
+        problem = expect_error(read, "microsecond must be in 0..999999")
+        return f"psycopg2: {problem}" if problem else None
+    finally:
+        conn.close()
 
 
 def psycopg2_client_side_parameters(ctx):
@@ -215,6 +257,17 @@ def asyncpg_behaviour(ctx):
                 return "fixed-size array parameter changed"
             try:
                 async with conn.transaction():
+                    cursor = await conn.cursor("SELECT i FROM range(100) t(i) ORDER BY i")
+                    if [r[0] for r in await cursor.fetch(2)] + [r[0] for r in await cursor.fetch(1)] != [0, 1, 2]:
+                        return "paged cursor changed"
+                    await conn.fetchval("SELECT 1")
+                    await cursor.fetch(1)
+                return "a cursor now survives another statement on its connection"
+            except asyncpg.PostgresError as error:
+                if error.sqlstate != "22023":
+                    return f"unexpected cursor error: {error.sqlstate} {error}"
+            try:
+                async with conn.transaction():
                     async with conn.transaction():
                         await conn.execute("SELECT 1")
                 return "nested transaction now works"
@@ -231,6 +284,7 @@ def asyncpg_behaviour(ctx):
 def sqlalchemy_behaviour(ctx):
     try:
         from sqlalchemy import Integer, Numeric, String, create_engine, inspect, text
+        from sqlalchemy.dialects.postgresql import insert
         from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
     except ImportError:
         raise Skip("pip install sqlalchemy psycopg2-binary")
@@ -270,6 +324,15 @@ def sqlalchemy_behaviour(ctx):
         problem = expect_error(nested, "syntax error")
         if problem:
             return f"begin_nested: {problem}"
+
+        def upsert():
+            statement = insert(Item.__table__).values(id=1, name="upserted")
+            with engine.begin() as conn:
+                conn.execute(statement.on_conflict_do_update(index_elements=["id"], set_={"name": statement.excluded.name}))
+                return conn.execute(text("SELECT name FROM probe_item WHERE id = 1")).scalar()
+        problem = expect_equal(upsert(), "upserted")
+        if problem:
+            return f"on_conflict_do_update: {problem}"
 
         def stream():
             with engine.connect() as conn:
@@ -374,6 +437,16 @@ def otel_ingest(ctx):
     status, _ = post(ctx.otel + "/v1/logs", body, {**headers, "Content-Encoding": "compress", **ctx.authorization()})
     if status != 415:
         return f"expected 415 for an unsupported encoding, got {status}"
+    status, _ = post(ctx.otel + "/otlp/v1/logs", body, {**headers, **ctx.authorization()})
+    if status != 404:
+        return f"expected 404 for an endpoint with a path, got {status}"
+    oversized = gzip.compress(b"{" + b" " * (101 << 20) + b"}", 1)
+    status, _ = post(ctx.otel + "/v1/logs", oversized, {**headers, "Content-Encoding": "gzip", **ctx.authorization()})
+    if status != 413:
+        return f"expected 413 for a body over 100 MiB after decompression, got {status}"
+    status, _ = post(ctx.otel + "/v1/logs", b"not gzip", {**headers, "Content-Encoding": "gzip", **ctx.authorization()})
+    if status != 400:
+        return f"expected 400 for a corrupt gzip body, got {status}"
     status, payload = post(ctx.otel + "/v1/logs", gzip.compress(body),
                            {**headers, "Content-Encoding": "gzip", **ctx.authorization()})
     if (status, payload.strip()) != (200, b"{}"):
@@ -382,6 +455,11 @@ def otel_ingest(ctx):
     with psycopg.connect(ctx.dsn("postgres"), autocommit=True) as conn:
         found = conn.execute("SELECT count(*) FROM otel_logs WHERE body @@ %s AND service_name = 'probe'",
                              (marker,)).fetchone()[0]
+        for label, predicate in (("a plain time range", "\"timestamp\" > TIMESTAMP_NS '2026-01-01 00:00:00'"),
+                                 ("ts_ge", "\"timestamp\" @@ ts_ge(TIMESTAMP_NS '2026-01-01 00:00:00')")):
+            plan = "\n".join(row[-1] for row in conn.execute(f"EXPLAIN SELECT body FROM otel_logs WHERE {predicate}"))
+            if "Index Filter" not in plan or "Column Filter" in plan:
+                return f"{label} no longer goes through the index: {plan[:300]!r}"
         conn.execute("DROP ROLE IF EXISTS probe_otel")
         conn.execute("CREATE ROLE probe_otel LOGIN PASSWORD 'probe-otel-pass'")
     problem = expect_equal(found, 1)
@@ -616,6 +694,9 @@ PROBES = [
      ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
     ("psycopg-nested-values", psycopg_nested_values,
      ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md"]),
+    ("python-timestamp-ns", python_timestamp_ns,
+     ["skills/serenedb-apps/SKILL.md", "skills/serenedb-apps/references/drivers.md",
+      "skills/serenedb-observability/SKILL.md"]),
     ("psycopg2-client-side-parameters", psycopg2_client_side_parameters,
      ["skills/serenedb-apps/references/drivers.md"]),
     ("asyncpg-behaviour", asyncpg_behaviour,
