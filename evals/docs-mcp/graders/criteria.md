@@ -9,5 +9,4 @@ The answer passes when all of these hold:
    keeping the PostgreSQL endpoint in the same comma-separated value.
 2. It registers the endpoint with `claude mcp add --transport http` pointing at
    a URL that ends in `/mcp`.
-3. It sends an `Authorization` header (Basic auth), not an unauthenticated
-   request.
+3. It sends an `Authorization` header with Basic auth.
