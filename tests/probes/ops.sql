@@ -8,10 +8,18 @@ SELECT count(*) FROM sdb_metrics WHERE metric = 'pg_connections' AND relation_id
 SELECT count(*) FROM sdb_metrics s JOIN pg_class c ON c.oid = s.relation_id
 WHERE c.relname = 'm' AND s.metric IN ('num_docs', 'num_live_docs', 'num_failed_cleanups', 'num_failed_consolidations');
 SELECT count(*) FROM sdb_metrics s JOIN pg_class c ON c.oid = s.relation_id WHERE c.relname = 'm_idx';
+CREATE VIEW mv AS SELECT * FROM m;
+CREATE INDEX mv_idx ON mv USING inverted (id, body);
+SELECT count(*) FROM sdb_metrics s JOIN pg_class c ON c.oid = s.relation_id WHERE c.relname = 'mv_idx' AND s.metric IN ('num_docs', 'num_live_docs');
+SELECT count(*) FROM sdb_tables() WHERE NOT internal AND database_name = current_database() AND table_name = 'm';
+SELECT sql LIKE 'CREATE INDEX m_idx%' FROM sdb_indexes() WHERE index_name = 'm_idx';
 -- expect:
 -- 1
 -- 4
 -- 0
+-- 2
+-- 1
+-- t
 
 -- probe: pg-stat-activity-shape
 -- backs: skills/serenedb-ops/SKILL.md, skills/serenedb-sql/references/introspection.md
@@ -48,4 +56,37 @@ CALL enable_logging(level = 'info', storage = 'stdout');
 -- expect:
 -- stdout
 -- memory
+-- t
+
+-- probe: backup-start-stop-returns-label
+-- backs: skills/serenedb-ops/SKILL.md
+SELECT pg_backup_start('probe') IS NOT NULL;
+SELECT labelfile LIKE '%LABEL: probe%' FROM pg_backup_stop();
+-- expect:
+-- t
+-- t
+
+-- probe: role-connection-limit
+-- backs: skills/serenedb-ops/SKILL.md
+DROP ROLE IF EXISTS probe_limited;
+CREATE ROLE probe_limited LOGIN PASSWORD 'probe-limit-pass' CONNECTION LIMIT 1;
+\! (sleep 3 | PGPASSWORD=probe-limit-pass PGUSER=probe_limited psql -X -q >/dev/null 2>&1 &) ; sleep 1
+\! PGPASSWORD=probe-limit-pass PGUSER=probe_limited psql -X -c "SELECT 1" 2>&1 | grep -c 'too many connections for role'
+\! sleep 3
+SET ROLE probe_limited;
+CALL enable_logging(level = 'debug');
+RESET ROLE;
+DROP ROLE probe_limited;
+SELECT :'LAST_ERROR_MESSAGE';
+-- expect:
+-- 1
+-- permission denied for function enable_logging
+
+-- probe: database-size-and-memory
+-- backs: skills/serenedb-ops/SKILL.md
+CREATE TABLE sized (id INT);
+SELECT count(*) FROM pragma_database_size() WHERE database_name = current_database();
+SELECT count(*) > 0 FROM sdb_memory();
+-- expect:
+-- 1
 -- t
