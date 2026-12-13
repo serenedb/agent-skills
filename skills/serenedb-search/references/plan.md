@@ -49,9 +49,9 @@ A `TOP_N` above the scan of a kNN has these causes:
 view. It also needs `ORDER BY <scorer> DESC LIMIT k` with a scorer that can use
 the stored bounds. The plan does not check the filter, and only some filter
 shapes are pruned. The scorers and shapes are listed in
-`sql/indexes/inverted/ranking.md#top-k-queries-and-wand-pruning`.
+`search/relevance.md#top-k-queries-and-wand-pruning`.
 
-`sql/indexes/inverted/full-text-search.md#inspecting-the-query-plan` shows
+`search/full-text-search.md#inspecting-the-query-plan` shows
 plans of full-text queries, and
-`sql/indexes/inverted/vector-search.md#filtered-search` the filter rows of a
+`search/vector-search.md#filtered-search` the filter rows of a
 filtered kNN.

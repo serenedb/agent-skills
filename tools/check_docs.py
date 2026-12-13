@@ -150,7 +150,8 @@ def check_lookups(docs, problems, name, threshold):
         cases.append((number, query, set(expected.split(",")), int(depth), scope[0] if scope else ""))
     parts = []
     for i, (_, query, _, depth, scope) in enumerate(cases):
-        where = f"WHERE starts_with(path, {literal(scope)}) AND path <> {literal(scope + 'index.md')}" if scope else ""
+        where = (f"WHERE starts_with(path, {literal(scope)}) AND NOT regexp_matches(path, '(^|/)index\\.md(#|$)')"
+                 if scope else "")
         parts.append(f"SELECT {i} AS i, path, row_number() OVER (ORDER BY score DESC, path) AS rank FROM "
                      f"(SELECT path, score FROM sdb_docs.search({literal(query)}, {100 if scope else depth * 4}) {where})")
     found = {}

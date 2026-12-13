@@ -27,7 +27,7 @@ what to check in code.
   default to port 5432, the operating-system user and a database named after
   it. `integrations/index.md` lists the drivers and tested versions.
 - A remote or containerised server needs a role password:
-  `security/client_authentication.md`. The serenedb-setup skill covers logins.
+  `operate/security/client-authentication.md`. The serenedb-setup skill covers logins.
 
 | Stack | Page |
 |---|---|
@@ -49,12 +49,12 @@ what to check in code.
 
 ## 2. What the drivers rely on that SereneDB lacks
 
-These fail loudly. Design around them. `compatibility/core-sql-compatibility.md`
+These fail loudly. Design around them. `reference/postgresql-compatibility/sql.md`
 lists the missing statements.
 
 - **No `SAVEPOINT`, and no setting adds it.** Nested transaction blocks fail.
   Keep one transaction per unit of work.
-  `sql/statements/transactions.md#rolling-back-a-transaction`
+  `reference/sql/statements/transactions.md#rolling-back-a-transaction`
   - psycopg and asyncpg: a `transaction()` block inside another
   - SQLAlchemy: `session.begin_nested()`
   - JDBC: `setSavepoint()`
@@ -70,7 +70,7 @@ lists the missing statements.
   or sequences for keys.
 - **`jsonb` columns are stored as `JSON`.** The `jsonb_*` functions and
   operators such as `@>` do not exist.
-  `compatibility/core-sql-compatibility.md#json`
+  `reference/postgresql-compatibility/sql.md#json`
 - **One failed statement aborts the transaction**, and a later COMMIT rolls
   it back. Retry the whole unit.
 
@@ -93,7 +93,7 @@ exact messages.
   makes psycopg and psycopg2 raise `microsecond must be in 0..999999`. Binary
   format drops the last three digits, and node-postgres keeps milliseconds.
   Select `epoch_ns(col)`, or cast to `TIMESTAMP` for microseconds.
-  `data_import_and_export/opentelemetry.md#timestamps`
+  `data/opentelemetry.md#timestamps`
 - **One paged read per connection.** Any other statement on the connection
   closes an open asyncpg cursor or `setFetchSize` result, and its next fetch
   fails with SQLSTATE `22023`. Read it to the end first, or use a second
@@ -125,7 +125,7 @@ exact messages.
   back can search their own rows. Other sessions find them after the commit,
   with no refresh step. A `REPEATABLE READ` transaction, the default, doesn't
   see what others commit after its first statement.
-  `sql/indexes/inverted/maintenance.md#visibility`
+  `search/visibility-and-maintenance.md#visibility`
 - **RAG without a framework** can run in SQL from the split to the answer: the
   serenedb-ai skill.
 - `langchain-serenedb` wraps the same features as a LangChain vector store.

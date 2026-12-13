@@ -24,7 +24,7 @@ and what fails quietly.
 
 ## 1. Pick the function
 
-Each has a section on `sql/functions/ai.md`. Run `describe_object` on it before
+Each has a section on `reference/sql/functions/ai.md`. Run `describe_object` on it before
 you use it, and don't guess names: there is no `ai_complete` and no
 `ai_summarize`.
 
@@ -52,31 +52,31 @@ FROM <table> LIMIT 10;
 
 `TYPE openai` names the protocol, which Ollama, vLLM and LM Studio speak too.
 OpenAI itself needs an `api_key` and no `base_url`. Only `ai_system_one` has
-another provider, with `TYPE typesafe`. `sql/functions/ai.md#providers`
+another provider, with `TYPE typesafe`. `reference/sql/functions/ai.md#providers`
 
 - **Leave `/v1` out of `base_url`.** The server adds it, so a URL that ends in
-  `/v1` gives a 404. `sql/functions/ai.md#endpoint-urls`
+  `/v1` gives a 404. `reference/sql/functions/ai.md#endpoint-urls`
 - **Plain `http://` works for localhost only**, until a superuser runs
   `SET GLOBAL sdb_ai_allow_insecure_endpoint = true`. The server makes the
   request, so localhost is the server's machine or its container.
-  `sql/functions/ai.md#providers`
+  `reference/sql/functions/ai.md#providers`
 - **A plain `CREATE SECRET` is gone after a restart.** A persistent one stays
   and is stored unencrypted.
-  `configuration/secrets_manager.md#creating-a-secret`
+  `data/object-storage/credentials.md#create-a-secret`
 - **An application role can use only the default secret.** It may name it or
   leave `secret_name` out. A superuser chooses it with
   `SET GLOBAL sdb_ai_text_default_secret = '<secret>'`, and with
   `sdb_ai_embedding_default_secret` for vectors.
-  `security/privileges.md#superuser-only-operations`
+  `operate/security/privileges.md#superuser-only-operations`
 - **`SET GLOBAL` ends with a restart**, so run it again at each start.
   `ALTER ROLE ... SET` has no effect on these settings: the role's session skips
-  what only a superuser may change. `sql/statements/alter_role/index.md#notes`
+  what only a superuser may change. `reference/sql/statements/alter-role.md#notes`
 
 ## 3. Run it over a table
 
 Most functions send one request per row, so a table of 200,000 rows sends
 200,000 of them. `ai_embed` and `ai_similarity` put many rows into one request.
-`sql/functions/ai.md#performance`
+`reference/sql/functions/ai.md#performance`
 
 1. Read ten answers first, as above.
 2. Time a hundred rows and multiply. Tell the user the result before you start.
@@ -93,18 +93,18 @@ Most functions send one request per row, so a table of 200,000 rows sends
 
 - **One failed request fails the statement**, and the answers it already got
   are lost. With `sdb_ai_throw_on_error = false` the row gets NULL and the
-  others stay. `sql/functions/ai.md#errors-retries-and-quotas`
+  others stay. `reference/sql/functions/ai.md#errors-retries-and-quotas`
 - **`ORDER BY ... LIMIT 10` next to a call sends every row.** Sort and limit in
   a subquery, and call the function outside it. Plain conditions in the same
-  `WHERE` are checked before the call. `sql/functions/ai.md#performance`
+  `WHERE` are checked before the call. `reference/sql/functions/ai.md#performance`
 - **A view sends its requests again on every read**, even when the query leaves
   the model's column out. Keep the answers in a column of a table.
-  `sql/functions/ai.md#classify-rows-as-they-are-written`
+  `reference/sql/functions/ai.md#classify-rows-as-they-are-written`
 - **A stored generated column calls the model inside the `INSERT`**, which
   waits for the provider and fails with it. It can't be added to a table that
   exists. `UPDATE <table> SET <text> = <text>` asks again for the rows it left
   NULL. A plain column that a job fills as in step 3 keeps the writes apart.
-  `sql/functions/ai.md#classify-rows-as-they-are-written`
+  `reference/sql/functions/ai.md#classify-rows-as-they-are-written`
 - **NULL has three causes:** the text was NULL, the reply was none of the
   labels of `ai_classify` or the request failed. Count the NULLs before you
   trust a result.
@@ -112,19 +112,19 @@ Most functions send one request per row, so a table of 200,000 rows sends
   `ai_rerank` must be constants, and a bound parameter is refused. Pass one
   with `set_config('app.query', $1, true)` and read it with
   `current_setting('app.query')` in the same transaction.
-  `sql/functions/ai.md#common-parameters`
+  `reference/sql/functions/ai.md#common-parameters`
 - **Set limits for a paid or slow provider:** `sdb_ai_max_api_calls_per_query`
   caps a query and `sdb_ai_max_concurrent_requests` spares a small local
-  server. `sql/functions/ai.md#errors-retries-and-quotas`
+  server. `reference/sql/functions/ai.md#errors-retries-and-quotas`
 - **The text goes to the provider**, and instructions hidden in it can steer
-  the answer. `sql/functions/ai.md#text-as-data`
+  the answer. `reference/sql/functions/ai.md#text-as-data`
 
 ## 4. Embeddings
 
 - **The text comes first, then the model:**
   `ai_embed(<text>, '<model>', secret_name := '<secret>')::FLOAT[<n>]`, with
   the model's size as `<n>`. Use the same model for rows and for questions.
-  `sql/functions/ai.md#choosing-a-model`
+  `reference/sql/functions/ai.md#choosing-a-model`
 - **Store the vectors** in a `FLOAT[<n>]` column and fill it with `UPDATE`, as
   in section 3.
 - **Search them** with the vector rules of the serenedb-search skill.
@@ -146,7 +146,7 @@ Read references/rag.md before you write this: it has the SQL of every step.
 6. **Measure retrieval before you tune anything.** Collect 30 or more real
    questions and label the chunks that answer each one. Run the retrieval once
    per question and compute recall@k and MRR, then score every change on the
-   same questions. `cookbook/search/rag-evaluation.md`
+   same questions. `search/recipes/ranking/rag-evaluation.md`
 
 ## 6. Check
 

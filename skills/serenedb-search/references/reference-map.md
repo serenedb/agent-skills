@@ -4,25 +4,25 @@ Pages in the order to read them. Section anchors work with `read_doc`.
 
 | Task | Pages |
 |---|---|
-| Create a full-text index | `sql/indexes/inverted/index.md#creating-an-inverted-index`, `sql/indexes/inverted/index.md#operator-classes-and-fields`, `sql/statements/create_index/inverted.md`, `sql/indexes/inverted/text-analysis.md`, `sql/statements/create_text_search_dictionary/index.md#the-analyzer-expression` |
-| Write term, phrase, prefix, fuzzy, boolean or range queries | `sql/indexes/inverted/full-text-search.md`, then `sql/functions/search/full-text.md` by section, then `sql/data_types/tsquery.md` |
-| Parse user input | `sql/functions/search/full-text.md#postgresql-compatible-parsers`, `sql/indexes/inverted/full-text-search.md#postgresql-compatible-query-parsers` |
-| One query over several fields | `sql/functions/search/full-text.md#to_tsquery` (a `tableoid @@ to_tsquery('title:a OR body:b')` query) |
-| Rank results | `sql/indexes/inverted/ranking.md`, `sql/functions/search/scoring.md#requirements`, `sql/functions/search/scoring.md#choosing-a-scorer` |
-| Fast top k | `sql/indexes/inverted/ranking.md#top-k-queries-and-wand-pruning`, `sql/functions/search/scoring.md#top-k-and-wand-pruning`, `sql/statements/create_table/index.md#table-options`, `sql/statements/create_index/inverted.md#index-options` |
-| Boost and per-clause scoring | `sql/functions/search/scoring.md#boosting`, `sql/functions/search/scoring.md#per-node-score-control` |
-| Design or debug analysis | `sql/indexes/inverted/text-analysis.md`, `sql/statements/create_text_search_dictionary/index.md`, then the template page |
-| Visibility and index maintenance | `sql/indexes/inverted/maintenance.md#visibility`, `sql/statements/vacuum/index.md#table-and-index-maintenance`, `sql/indexes/inverted/maintenance.md#background-intervals` |
-| Decide what to index | `sql/indexes/inverted/modeling.md`, `sql/statements/create_index/inverted.md#include-columns` |
-| Index JSON or VARIANT | `sql/indexes/inverted/json.md` |
-| Search files, lakes or other databases | `sql/indexes/inverted/external-data.md`, `sql/indexes/inverted/views.md` |
-| Facets and term statistics | `sql/functions/search/term-dictionary.md` |
-| Highlighting | `sql/functions/search/highlighting.md` |
-| Vector search | `sql/functions/vector.md#choosing-a-metric`, `sql/indexes/inverted/vector-search.md` |
-| Hybrid search | `sql/indexes/inverted/hybrid-search.md`, `cookbook/search/reciprocal-rank-fusion.md` |
-| Embeddings from SQL | `sql/functions/ai.md` |
-| Geospatial search | `sql/indexes/inverted/geospatial-search.md`, `sql/functions/search/geo.md`, `sql/functions/search/tokenizers/encode_geojson.md`, `sql/functions/search/tokenizers/encode_geopoint.md` |
-| Inspect a plan and index statistics | `sql/indexes/inverted/full-text-search.md#inspecting-the-query-plan`, `sql/indexes/inverted/maintenance.md#introspection` |
-| Change the schema of an indexed table | `sql/indexes/inverted/maintenance.md#schema-changes-on-an-indexed-table` |
-| Primary keys and UNIQUE | `sql/indexes/index.md` |
-| Migrate from Elasticsearch | `sql/indexes/inverted/migrating-from-elasticsearch.md`, then the "Coming from Elasticsearch" section of each function page |
+| Create a full-text index | `search/index.md#creating-an-inverted-index`, `search/index.md#operator-classes-and-fields`, `reference/sql/statements/create-index.md`, `search/text-analysis.md`, `reference/sql/statements/create-text-search-dictionary/index.md#the-analyzer-expression` |
+| Write term, phrase, prefix, fuzzy, boolean or range queries | `search/full-text-search.md`, then `reference/sql/functions/search/full-text.md` by section, then `reference/sql/types/tsquery.md` |
+| Parse user input | `reference/sql/functions/search/full-text.md#postgresql-compatible-parsers`, `search/full-text-search.md#postgresql-compatible-query-parsers` |
+| One query over several fields | `reference/sql/functions/search/full-text.md#to_tsquery` (a `tableoid @@ to_tsquery('title:a OR body:b')` query) |
+| Rank results | `search/relevance.md`, `reference/sql/functions/search/scoring.md#requirements`, `reference/sql/functions/search/scoring.md#choosing-a-scorer` |
+| Fast top k | `search/relevance.md#top-k-queries-and-wand-pruning`, `reference/sql/functions/search/scoring.md#top-k-and-wand-pruning`, `reference/sql/statements/create-table.md#table-options`, `reference/sql/statements/create-index.md#index-options` |
+| Boost and per-clause scoring | `reference/sql/functions/search/scoring.md#boosting`, `reference/sql/functions/search/scoring.md#per-node-score-control` |
+| Design or debug analysis | `search/text-analysis.md`, `reference/sql/statements/create-text-search-dictionary/index.md`, then the template page |
+| Visibility and index maintenance | `search/visibility-and-maintenance.md#visibility`, `reference/sql/statements/vacuum.md#table-and-index-maintenance`, `search/visibility-and-maintenance.md#background-intervals` |
+| Decide what to index | `search/what-to-index.md`, `reference/sql/statements/create-index.md#include-columns` |
+| Index JSON or VARIANT | `search/json.md` |
+| Search files, lakes or other databases | `search/files-and-data-lakes.md`, `search/views.md` |
+| Facets and term statistics | `reference/sql/functions/search/term-dictionary.md` |
+| Highlighting | `reference/sql/functions/search/highlighting.md` |
+| Vector search | `reference/sql/functions/vector.md#choosing-a-metric`, `search/vector-search.md` |
+| Hybrid search | `search/hybrid-search.md`, `search/recipes/ranking/reciprocal-rank-fusion.md` |
+| Embeddings from SQL | `reference/sql/functions/ai.md` |
+| Geospatial search | `search/geospatial-search.md`, `reference/sql/functions/search/geo.md`, `reference/sql/functions/search/tokenizers/encode-geojson.md`, `reference/sql/functions/search/tokenizers/encode-geopoint.md` |
+| Inspect a plan and index statistics | `search/full-text-search.md#inspecting-the-query-plan`, `search/visibility-and-maintenance.md#introspection` |
+| Change the schema of an indexed table | `search/visibility-and-maintenance.md#schema-changes-on-an-indexed-table` |
+| Primary keys and UNIQUE | `search/inverted-index.md` |
+| Migrate from Elasticsearch | `get-started/migration/elasticsearch.md`, then the "Coming from Elasticsearch" section of each function page |

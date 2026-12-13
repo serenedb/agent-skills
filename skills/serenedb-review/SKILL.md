@@ -44,38 +44,38 @@ the statement that proves it.
 ## 2. Tables
 
 - **`NUMERIC` without precision** is `DECIMAL(38,10)` and rounds the rest
-  away. Declare precision and scale. `sql/data_types/numeric.md`
+  away. Declare precision and scale. `reference/sql/types/numeric.md`
 - **`VARCHAR(n)` keeps longer values.** Add `CHECK (length(<col>) <= n)` when
-  the limit matters. `sql/data_types/text.md`
+  the limit matters. `reference/sql/types/text.md`
 - **`FLOAT[]` takes vectors of any length**, and a search over mixed lengths
   fails. Declare `FLOAT[<n>]` with the model's size.
-  `sql/indexes/inverted/vector-search.md#column-types`
+  `search/vector-search.md#column-types`
 - **Every key costs load time.** Keep the primary, unique and foreign keys that
   the application or an `ON CONFLICT` relies on, and drop the rest.
-  `cookbook/performance/schema.md`
+  `analytics/performance/schema-and-indexes.md`
 - **Some options are fixed at `CREATE TABLE`:** `optimize_top_k`,
   `row_group_size` and `block_size`. Ranked queries over many rows want
   `optimize_top_k`. Later it takes a new table and a copy of the rows.
-  `sql/statements/create_table/index.md#table-options`
+  `reference/sql/statements/create-table.md#table-options`
 - **A column can't change its type while an index uses it.** Later it takes
   `DROP INDEX`, the change and the index again.
-  `sql/indexes/inverted/maintenance.md#schema-changes-on-an-indexed-table`
+  `search/visibility-and-maintenance.md#schema-changes-on-an-indexed-table`
 
 ## 3. Dictionaries and indexes
 
 - **Ranked text needs `frequency` and `norm`** in its dictionary,
   `WITH (frequency, position, norm)`. Without `frequency`, BM25 gives every
-  match of a word the same score. `sql/functions/search/scoring.md#requirements`
+  match of a word the same score. `reference/sql/functions/search/scoring.md#requirements`
 - **Codes, SKUs and tags take no dictionary.** A text dictionary splits
   `RS-100-BL` into three words, so a search for it finds `RS-100-RD` too.
   Check: `ts_lexize('<dict>', '<a real code>')`.
-  `sql/indexes/inverted/index.md#operator-classes-and-fields`
+  `search/index.md#operator-classes-and-fields`
 - **A vector column needs `hnsw` or `ivf` with a metric** in the index. Without
   one `CREATE INDEX` succeeds, for `FLOAT[]` too, and every nearest neighbour
   query reads all rows. With one, the column must be `FLOAT[<n>]`.
-  `sql/indexes/inverted/vector-search.md#creating-a-vector-index`
+  `search/vector-search.md#creating-a-vector-index`
 - **The metric must match the operator of the queries:** `cosine` with `<=>`,
-  `l2` with `<->`. `sql/functions/vector.md#choosing-a-metric`
+  `l2` with `<->`. `reference/sql/functions/vector.md#choosing-a-metric`
 
 ## 4. Queries
 
@@ -83,19 +83,19 @@ Read the plans with the plan reference of the serenedb-search skill.
 
 - **A ranked query needs a `LIMIT`.** Without one it sorts and returns every
   match: the plan has an `ORDER_BY` and no `Top:`.
-  `sql/indexes/inverted/ranking.md#top-k-queries-and-wand-pruning`
+  `search/relevance.md#top-k-queries-and-wand-pruning`
 - **A nearest neighbour query has one shape that the index serves:**
   `ORDER BY <distance> LIMIT k` over one table, with a constant, a parameter or
   an `ai_embed` call as the query vector. Cast a parameter to `FLOAT[<n>]`,
   since drivers such as psycopg send a list as `DOUBLE[]`. A join, a second sort
   key or `1 - distance` makes it read every row, and the plan has a `TOP_N`.
-  `sql/functions/vector.md`
+  `reference/sql/functions/vector.md`
 - **`=` on a column with a dictionary** compares the whole text and reads the
   column: the plan has a `Column Filter`. Search it with `@@`.
-  `sql/indexes/inverted/full-text-search.md#inspecting-the-query-plan`
+  `search/full-text-search.md#inspecting-the-query-plan`
 - **Search-box text goes through `plainto_tsquery($1)`.** It takes one
   argument, and the column's dictionary applies by itself.
-  `sql/functions/search/full-text.md#plainto_tsquery`
+  `reference/sql/functions/search/full-text.md#plainto_tsquery`
 - **More rules** that fail without an error are in section 2 of the
   serenedb-search skill and in section 2 of the serenedb-sql skill.
 
@@ -103,10 +103,10 @@ Read the plans with the plan reference of the serenedb-search skill.
 
 - **Many transactions: load first**, then add the keys with `ALTER TABLE`, then
   create the index. Keys and an index slow every transaction.
-  `sql/indexes/inverted/maintenance.md#performance`
+  `search/visibility-and-maintenance.md#performance`
 - **One large `COPY`: create the keys and the index first.** Adding them
   afterwards took several times longer than the whole load with them in place,
-  although `cookbook/performance/schema.md` says the opposite.
+  although `analytics/performance/schema-and-indexes.md` says the opposite.
 - **Fewer and larger transactions** load faster in both cases. Time both orders
   on a sample before the real load.
 

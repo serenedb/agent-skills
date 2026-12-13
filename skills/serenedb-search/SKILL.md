@@ -31,7 +31,7 @@ lookup:
 
 ```sql
 SELECT path FROM sdb_docs.search('<what the user wants>', 100)
-WHERE starts_with(path, 'cookbook/search/') AND path <> 'cookbook/search/index.md'
+WHERE starts_with(path, 'search/') AND NOT regexp_matches(path, '(^|/)index\.md(#|$)')
 LIMIT 3;
 ```
 
@@ -58,7 +58,7 @@ ORDER BY score DESC LIMIT 10;
 
 The dictionary takes an analyzer expression and flags, `AS <template>(...) WITH (...)`.
 PostgreSQL's option list `(TEMPLATE = ..., ...)` is a syntax error.
-`sql/statements/create_text_search_dictionary/index.md#the-analyzer-expression`
+`reference/sql/statements/create-text-search-dictionary/index.md#the-analyzer-expression`
 
 ## 2. Rules that fail quietly
 
@@ -67,77 +67,77 @@ rule.
 
 - **A vector kNN is approximate** through the table and through its index.
   Set `sdb_ann_force_exact` when exact neighbours matter.
-  `sql/indexes/inverted/vector-search.md#k-nearest-neighbor-knn`
+  `search/vector-search.md#k-nearest-neighbor-knn`
 - **The vector index serves one shape:** `ORDER BY <distance> LIMIT k` over one
   table, with a constant, a parameter or an `ai_embed` call as the query vector.
   A join, a second sort key or `1 - distance` makes it read every row, and so
   does a vector from a CTE or a subquery. Do the rest in an outer query.
-  `sql/functions/vector.md`
+  `reference/sql/functions/vector.md`
 - **Query a view's index by its name.** A table answers through its own name
   too. A view does not read its own index: a kNN through the view computes
   every distance, and `@@` fails unless the table under the view is indexed.
-  `sql/indexes/inverted/views.md`
+  `search/views.md`
 - **The index of a view over tables returns only the columns it stores.** An
   indexed text or number column is not stored; list it in `INCLUDE`. The index
   of a plain view over files, a lake or an attached database reads the other
   columns from the source and needs no `INCLUDE`.
-  `sql/indexes/inverted/views.md#generic-views`
+  `search/views.md#generic-views`
 - **A partial index filters only by its own name.** A query on the table
   returns the rows outside the index's `WHERE` too.
-  `sql/statements/create_index/inverted.md#partial-indexes`
+  `reference/sql/statements/create-index.md#partial-indexes`
 - **The dictionary's feature flags decide how matches rank.** Without
   `frequency` every match of a term scores the same, and without `norm` BM25
-  ignores the column's length. `sql/functions/search/scoring.md#requirements`
+  ignores the column's length. `reference/sql/functions/search/scoring.md#requirements`
 - **Phrases without `position` run slower**, and fail on a view index that
   does not keep the text.
-  `sql/indexes/inverted/full-text-search.md#phrases-without-positions`
+  `search/full-text-search.md#phrases-without-positions`
 - **No dictionary means verbatim.** A column without one matches whole values,
-  case-sensitively. `sql/indexes/inverted/index.md#operator-classes-and-fields`
+  case-sensitively. `search/index.md#operator-classes-and-fields`
 - **A bare string after `@@` is an OR of its tokens.** Use `plainto_tsquery`
-  or `ts_all` for AND. `sql/indexes/inverted/full-text-search.md`
+  or `ts_all` for AND. `search/full-text-search.md`
 - **A string that is itself a query expression runs as one**, bound parameters
   included: `ts_like('%')` typed into a search box matches every row. Pass
   search-box input through `plainto_tsquery`, which takes any text.
-  `sql/data_types/tsquery.md#query-text-in-a-string`
+  `reference/sql/types/tsquery.md#query-text-in-a-string`
 - **`websearch_to_tsquery` finds nothing when one word has no tokens**, such as
   the `&` in `salt & pepper` or a stop word the dictionary removes. A quoted
   part without tokens raises an error. Use it when the search box needs quotes,
   OR and minus, and take such words out of the input first. `to_tsquery` has
-  the same gap. `sql/functions/search/full-text.md#websearch_to_tsquery`
+  the same gap. `reference/sql/functions/search/full-text.md#websearch_to_tsquery`
 - **Query an indexed expression with the same expression.** `concat(a, b)` for
   an indexed `a || b`, or a cast to another type, is a different one: `@@` on
   it fails and other predicates skip the index.
-  `sql/indexes/inverted/modeling.md#indexing-expressions`
+  `search/what-to-index.md#indexing-expressions`
 - **One scorer per index scan.** It takes the `tableoid` of the table or index
   that the same subquery reads. Over a table, that subquery also needs a
-  search predicate. `sql/functions/search/scoring.md#requirements`
+  search predicate. `reference/sql/functions/search/scoring.md#requirements`
 - **A filter on an indexed column adds to the score.** With
   `category IN ('a', 'b')` the rows of the rarer category move up. Write
   `(<filter>)::score(NULL)` to keep it out of the ranking.
-  `sql/functions/search/scoring.md#scorescorer`
+  `reference/sql/functions/search/scoring.md#scorescorer`
 - **Pattern functions skip analysis.** `ts_like`, `ts_starts_with` and
   `ts_regexp` match stored terms, so normalize the pattern yourself. A leading
   `%` walks the whole term dictionary; infix search wants a wildcard or sparse
-  n-gram dictionary. `sql/functions/search/full-text.md#ts_like`
+  n-gram dictionary. `reference/sql/functions/search/full-text.md#ts_like`
 - **The vector operator must match the index metric.** `<->` is l2 and `<=>`
   is cosine. `<#>` is inner product and `<+>` is l1. A mismatch still returns correct
-  distances, from a full scan. `sql/functions/vector.md#choosing-a-metric`
+  distances, from a full scan. `reference/sql/functions/vector.md#choosing-a-metric`
 - **Indexes over views, files and Iceberg move only on `REINDEX INDEX`** or
-  with `reindex_interval`. `sql/indexes/inverted/views.md#refreshing-the-index`
+  with `reindex_interval`. `search/views.md#refreshing-the-index`
 - **One name, several meanings.** `&&` is AND for TSQUERY and a bounding box
   test for geometry. `<->` is a distance for vectors and for geometry, and
   TSQUERY has none. `ST_Intersects` is a search predicate on an indexed column
   and a scalar on geometry values. `describe_object` can miss the meaning you
-  need, so read `sql/functions/search/full-text.md#tsquery-operators`,
-  `sql/functions/vector.md` or `sql/functions/search/geo.md`.
+  need, so read `reference/sql/functions/search/full-text.md#tsquery-operators`,
+  `reference/sql/functions/vector.md` or `reference/sql/functions/search/geo.md`.
 
 ## 3. Text analysis
 
 - Preview analysis on both sides before trusting a match. `ts_lexize` shows
   what a dictionary stores, and every template is also a scalar function you
   can call on a sample.
-  `sql/indexes/inverted/text-analysis.md#the-same-analysis-at-index-time-and-query-time`
-- Each template has its own page, and `list_docs('sql/functions/search/tokenizers/')`
+  `search/text-analysis.md#the-same-analysis-at-index-time-and-query-time`
+- Each template has its own page, and `list_docs('reference/sql/functions/search/tokenizers/')`
   lists them. `describe_object` on a template name lands on the overview of all
   templates, so open the template's page directly.
 - Choose templates by data and by query type with references/analysis.md.
@@ -168,7 +168,7 @@ Work in this order, and read references/relevance.md for each step:
 1. **Fix a query set.** Take 30 or more real queries and label the rows that
    should come back for each.
 2. **Score the current query** on it, with recall@k, MRR or nDCG. This is the
-   baseline. `cookbook/search/rag-evaluation.md`
+   baseline. `search/recipes/ranking/rag-evaluation.md`
 3. **Diagnose the worst queries.** `ts_lexize` shows why a row does not match,
    and `ts_explain` why it ranks low.
 4. **Change one thing**, such as the weight of a field, and score again.
@@ -180,7 +180,7 @@ WHERE <title> @@ (plainto_tsquery($1) ^ 3) OR <body> @@ plainto_tsquery($1)
 ```
 
 One `BM25` call scores the whole `WHERE`. It takes a `tableoid` and no column,
-so there is no score per field to add up. `cookbook/search/boosting.md`
+so there is no score per field to add up. `search/recipes/ranking/relevance-tuning.md`
 
 ## 6. Porting and neighbours
 
@@ -191,7 +191,7 @@ so there is no score per field to add up. `cookbook/search/boosting.md`
 - **Embeddings, reranking with a model and answers over documents:** the
   serenedb-ai skill.
 - **Indexing data in files, lakes or other databases:** the serenedb-data
-  skill, then `sql/indexes/inverted/views.md`.
+  skill, then `search/views.md`.
 
 ## References
 

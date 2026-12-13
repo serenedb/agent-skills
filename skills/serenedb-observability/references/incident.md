@@ -95,7 +95,7 @@ GROUP BY minute, metric_name ORDER BY metric_name, minute;
 ```
 
 Counters and histograms are running totals, so compute their differences:
-`data_import_and_export/opentelemetry.md#counters-and-histograms`.
+`data/opentelemetry.md#counters-and-histograms`.
 
 ## 6. Say what you know
 

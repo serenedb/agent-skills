@@ -68,7 +68,7 @@ better at questions worded differently from the docs.
 
 - a page path or a section path from a search result
 - a page with a heading slug, such as
-  `sql/indexes/inverted/ranking.md#tie-breaking`
+  `search/relevance.md#tie-breaking`
 - a link found in a page, or a serenedb.com/docs URL such as a hosted hit
 
 Check the `path:` line of the answer:
@@ -108,7 +108,7 @@ mistakes in older releases.
 - Validate server SQL on a server: psql, a driver or MCP `check_sql`.
 - `serenedb shell` is a local in-memory engine with the server's SQL dialect,
   search and the docs built in. Use it for docs and data files. Roles, jobs
-  and server parameters need a server. `clients/serened-shell.md#sql-dialect`
+  and server parameters need a server. `reference/cli/serenedb-shell.md#sql-dialect`
 - From 26.12.1 on, `serened` is the server: `serened shell` starts a server in
   a directory named `shell`.
 - `serenedb psql` runs statements in a client-side engine attached to the

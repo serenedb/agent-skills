@@ -34,10 +34,10 @@ set, what to query and what fails quietly.
 
   `&db=<name>` and `&schema=<name>` put the tables in another database or
   schema and create it.
-  `data_import_and_export/opentelemetry.md#receiving-otlp-over-http`
+  `data/opentelemetry.md#receiving-otlp-over-http`
 - The endpoints are `POST /v1/logs`, `/v1/traces` and `/v1/metrics`, in
   protobuf or JSON. gRPC is not served.
-  `data_import_and_export/opentelemetry.md#encodings`
+  `data/opentelemetry.md#encodings`
 - **Every request needs an `Authorization` header**, from the local machine
   too; without it the endpoint answers 401. With Basic auth the exporter logs
   in as a role with a password, and the role needs `INSERT` on the tables.
@@ -45,21 +45,21 @@ set, what to query and what fails quietly.
   configuration, the role's grants and the exporter names per collector
   release.
 - **Send few large exports.** Each export is one transaction.
-  `data_import_and_export/opentelemetry.md#batching`
+  `data/opentelemetry.md#batching`
 - The tables are created at startup when the listener serves `?api=otel`. For
   a schema of your own, start the listener with `create_schema=false` and
   create the tables yourself.
-  `data_import_and_export/opentelemetry.md#your-own-schema`
+  `data/opentelemetry.md#your-own-schema`
 
 Check an endpoint with one JSON export before wiring a collector: a
 `200` with `{}` means the pipeline works.
 
 ## 2. Query
 
-Read `data_import_and_export/opentelemetry.md#querying` first; its examples
+Read `data/opentelemetry.md#querying` first; its examples
 cover search and facets, trace correlation, latency and metric rollups.
 Counters and histograms arrive as running totals by default:
-`data_import_and_export/opentelemetry.md#counters-and-histograms`.
+`data/opentelemetry.md#counters-and-histograms`.
 
 The columns carry other names than in most tracing tools. Use these, and run
 `DESCRIBE otel_traces` when a server is at hand:
@@ -78,7 +78,7 @@ The columns carry other names than in most tracing tools. Use these, and run
 
 Metrics have one table per kind, such as `otel_metrics_gauge` and
 `otel_metrics_histogram`, with `metric_name` and `attributes`. There is no
-`otel_metrics`. `data_import_and_export/opentelemetry.md#tables`
+`otel_metrics`. `data/opentelemetry.md#tables`
 
 - **Query the tables directly**: `FROM otel_logs`. Their inverted indexes
   serve `@@` and the keyword filters.
@@ -94,17 +94,17 @@ Metrics have one table per kind, such as `otel_metrics_gauge` and
   from `now()` with `::TIMESTAMP_NS`: the uncast comparison is an error.
 - **Attributes** outside the promoted columns live in JSON: filter with `->>`
   (a columnstore scan), or promote hot paths with an expression index.
-  `data_import_and_export/opentelemetry.md#attributes`
+  `data/opentelemetry.md#attributes`
 - **An attribute's name is one key, dots included:**
   `span_attributes ->> 'http.route'`. A nested path such as
   `-> 'http' ->> 'route'` returns NULL. The value is text, so cast numbers.
 - **Facets** come from the term dictionary: `ts_dict_agg` and
   `ts_dict_count` on indexed text columns only. For an indexed expression use
-  `GROUP BY`. `sql/functions/search/term-dictionary.md`
+  `GROUP BY`. `reference/sql/functions/search/term-dictionary.md`
 - **Nanoseconds.** Drivers that use the binary protocol, Grafana included,
   see microseconds. psycopg and psycopg2 fail on the nanosecond digits in
   text format. Select `epoch_ns("timestamp")`, or cast to `TIMESTAMP`.
-  `data_import_and_export/opentelemetry.md#timestamps`
+  `data/opentelemetry.md#timestamps`
 
 Check every query's plan with the serenedb-search skill: the predicates you
 mean to index must sit under `Index Filter`.
@@ -147,7 +147,7 @@ conventions put these into `span_attributes`:
 
 - Rows are visible as soon as their export commits, except to a transaction
   that took its snapshot earlier.
-  `data_import_and_export/opentelemetry.md#visibility`
+  `data/opentelemetry.md#visibility`
 
 ## 6. Dashboards
 
@@ -160,10 +160,10 @@ container is a remote client and needs a role with a password.
 - The tables take `ALTER TABLE`, and an added column stays NULL. A shipped
   column must keep its type: otherwise exports fail with 503, and the server
   does not start again until the table is fixed.
-  `data_import_and_export/opentelemetry.md#schema-evolution`
+  `data/opentelemetry.md#schema-evolution`
 - Archive old rows with `COPY (SELECT ... WHERE "timestamp" < ...) TO '<path or s3 URL>' (FORMAT parquet)`,
   then `DELETE` the same range. A job can delete on a schedule:
-  `data_import_and_export/opentelemetry.md#retention`
+  `data/opentelemetry.md#retention`
 - Parquet on S3 stays queryable and can be indexed in place with the
   serenedb-data skill.
 - Back up the whole server with the serenedb-ops skill.
@@ -181,7 +181,7 @@ retries section.
 | 403 | the exporting role can read the table but not insert |
 | 404 | the exporter's `endpoint` has a path; give it scheme, host and port |
 | 413 | a body over 100 MiB, also after decompression; send smaller batches |
-| 415 | a `Content-Encoding` the listener does not decode, such as `zlib`; `gzip` works, and `configuration/http_compression.md` lists the rest |
+| 415 | a `Content-Encoding` the listener does not decode, such as `zlib`; `gzip` works, and `reference/http-apis/index.md` lists the rest |
 | 503 naming the OpenTelemetry schema | a table was dropped or changed, or the exporting role has no privileges on it |
 | exports succeed, queries find nothing | `=` on `body` or the wrong database (`&db=`) |
 

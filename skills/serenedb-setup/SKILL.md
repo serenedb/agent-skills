@@ -43,7 +43,7 @@ the serenedb-docs skill; this one collects the invariants and the routes.
   - `?api=es` needs an endpoint of its own.
 - **HTTP endpoints need a login.** Every API answers 401 without an
   `Authorization` header, from the local machine too. Basic auth works on every
-  release. `sql/functions/docs.md#documentation-for-ai-agents-over-mcp`
+  release. `reference/sql/functions/docs.md#documentation-for-ai-agents-over-mcp`
 - **Flags come from the binary.** The CLI page in the built-in docs has no flag
   list, so run `serened --help=<substring>`; `serened --helpfull` lists them
   all.
@@ -52,20 +52,20 @@ the serenedb-docs skill; this one collects the invariants and the routes.
 
 | Task | Pages |
 |---|---|
-| system requirements and install options | `installation/index.md`, then `installation/shell-script.md`, `installation/docker.md`, `installation/debian.md` or `installation/tarball.md` |
+| system requirements and install options | `get-started/install/index.md`, then `get-started/install/shell-script.md`, `get-started/install/docker.md`, `get-started/install/debian-ubuntu.md` or `get-started/install/tarball.md` |
 | first steps | `get-started/quick-start.md` |
 | clients and drivers | `integrations/index.md`, then `integrations/sql-clients/psql.md` or a language page such as `integrations/drivers/python.md`; application code is in the serenedb-apps skill |
-| the built-in clients | `clients/serened-psql.md`, `clients/serened-shell.md` |
+| the built-in clients | `reference/cli/serenedb-psql.md`, `reference/cli/serenedb-shell.md` |
 | GUI tools | `integrations/sql-clients/dbeaver.md`, `integrations/sql-clients/datagrip.md`, `integrations/grafana.md` |
-| settings | `reference/settings.md` by section, `sql/statements/set/index.md#scopes` |
-| logging | `configuration/logging/index.md` |
-| security model and the first connection | `security/index.md` |
-| passwords, pg_hba and remote logins | `security/client_authentication.md` |
-| roles and privileges | `security/roles.md`, `security/privileges.md`, `security/role_membership.md`, `sql/statements/grant/index.md` |
-| the MCP endpoint for agents | `integrations/coding-agents.md`, `sql/functions/docs.md#documentation-for-ai-agents-over-mcp` and the MCP reference of the serenedb-docs skill |
-| OpenTelemetry ingest | `data_import_and_export/opentelemetry.md#receiving-otlp-over-http`, then the serenedb-observability skill |
+| settings | `reference/settings.md` by section, `reference/sql/statements/set.md#scopes` |
+| logging | `operate/logging.md` |
+| security model and the first connection | `operate/security/index.md` |
+| passwords, pg_hba and remote logins | `operate/security/client-authentication.md` |
+| roles and privileges | `operate/security/roles.md`, `operate/security/privileges.md`, `operate/security/role-membership.md`, `reference/sql/statements/grant.md` |
+| the MCP endpoint for agents | `integrations/coding-agents.md`, `reference/sql/functions/docs.md#documentation-for-ai-agents-over-mcp` and the MCP reference of the serenedb-docs skill |
+| OpenTelemetry ingest | `data/opentelemetry.md#receiving-otlp-over-http`, then the serenedb-observability skill |
 | Elasticsearch clients | `integrations/elasticsearch-api.md#enabling-the-api` |
-| limits and memory | `configuration/limits.md`, `cookbook/performance/environment.md` |
+| limits and memory | `reference/limits.md`, `analytics/performance/memory.md` |
 | backups, monitoring, upgrades | the serenedb-ops skill |
 
 ## 3. Settings
@@ -73,7 +73,7 @@ the serenedb-docs skill; this one collects the invariants and the routes.
 - Read live values on the server: `SELECT current_setting('<name>')` or
   `SELECT name, value FROM sdb_settings() WHERE name LIKE '%<part>%'`. The
   configuration reference lists server defaults.
-- Scope every change. `sql/statements/set/index.md#scopes`
+- Scope every change. `reference/sql/statements/set.md#scopes`
   - A plain `SET` of an engine option such as `default_null_order` or
     `preserve_insertion_order` is GLOBAL: it changes every session and needs a
     superuser.
@@ -84,7 +84,7 @@ the serenedb-docs skill; this one collects the invariants and the routes.
     changing a global setting on a shared server.
 - `SET hba = '...'` is superuser-only, persists and applies to new
   connections. Run it outside a transaction.
-  `security/client_authentication.md`
+  `operate/security/client-authentication.md`
 - Some PostgreSQL settings are accepted and ignored with a warning:
   `lock_timeout` and `idle_in_transaction_session_timeout` among them. Others,
   such as `work_mem`, do not exist. Check the setting's row before relying on
