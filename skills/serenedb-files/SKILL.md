@@ -21,7 +21,7 @@ serenedb-data skill covers loading them into a server.
 
 Keep the session inside the file's directory: allow that directory, then switch
 on safe mode, which blocks every other path, the shell escapes and further
-configuration changes (`clients/serened-shell.md#safe-mode`). Write full paths:
+configuration changes (`reference/cli/serenedb-shell.md#safe-mode`). Write full paths:
 
 ```bash
 serenedb shell :memory: -csv <<'SQL'
@@ -40,7 +40,7 @@ SQL
   other name fails with `Table with name <FILE> does not exist`, even when the
   file is there. Call the reader for those, as in `FROM read_csv('<FILE>')`.
 - **Parse errors:** pass options to the reader, starting from
-  `data_import_and_export/csv/overview.md#parameters`.
+  `data/formats/csv.md#parameters`.
 - **Row counts:** counting a CSV or JSON file reads all of it. Parquet keeps
   the number in its footer:
   `SELECT file_name, num_rows FROM parquet_file_metadata('<FILE or glob>')`.
@@ -66,7 +66,7 @@ The output's extension picks the format as well. Nothing warns you about these:
 - **Overwriting:** an existing file is replaced. Check first, or ask.
 
 Parquet takes `COMPRESSION zstd` and `PARTITION_BY (col)`. The page has every
-option: `sql/statements/copy/index.md#copy--to-options`. When done, read the
+option: `reference/sql/statements/copy.md#copy--to-options`. When done, read the
 output back and tell the user its path, size and row count.
 
 ## 3. Explore a bucket or remote file
@@ -79,8 +79,8 @@ environment, S3 needs no secret. Otherwise create one first:
 |---|---|
 | S3 | `CREATE SECRET (TYPE s3, KEY_ID getenv('AWS_ACCESS_KEY_ID'), SECRET getenv('AWS_SECRET_ACCESS_KEY'), REGION '<region>')`; S3 `credential_chain` is not built in |
 | S3-compatible (MinIO, R2, Tigris) | add `ENDPOINT '...'` and `URL_STYLE 'path'` as the store's page says |
-| GCS | HMAC keys, see `configuration/google_cloud_credentials.md#hmac-keys` |
-| Azure | `configuration/azure_credentials.md#which-credential-should-i-use` |
+| GCS | HMAC keys, see `data/object-storage/google-cloud-storage.md#hmac-keys` |
+| Azure | `data/object-storage/azure.md#which-credential-should-i-use` |
 | public buckets and HTTP | no secret |
 
 `getenv()` works inside `CREATE SECRET`, which keeps keys off the command
@@ -108,4 +108,4 @@ Say the format is not supported and offer CSV or Parquet.
 - **Load into a server:** the serenedb-data skill. A file on this machine goes
   through `COPY ... FROM STDIN`, and Parquet has to be on the server's host.
 - **Search without loading:** index the files in place, starting from
-  `sql/indexes/inverted/external-data.md`.
+  `search/files-and-data-lakes.md`.

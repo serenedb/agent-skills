@@ -22,7 +22,7 @@ CREATE INDEX chunks_idx ON chunks
 ```
 
 - **Units.** `break` also takes `'sentence'` and `'line'`.
-  `sql/functions/search/tokenizers/split_text.md#options`
+  `reference/sql/functions/search/tokenizers/split-text.md#options`
 - **Regular expressions have no lookahead or lookbehind**, so a split pattern
   from another database fails.
 - **Size.** An embedding model reads a limited number of tokens. Check its
@@ -34,7 +34,7 @@ CREATE INDEX chunks_idx ON chunks
   `last_value(CASE WHEN body LIKE '#%' THEN ltrim(body, '# ') END IGNORE NULLS)`
   over the article in the order of `part`.
 - **Language.** Add a stemmer for the language of the articles to the
-  dictionary. `cookbook/search/stemming.md`
+  dictionary. `search/recipes/matching/stemming-and-stopwords.md`
 
 ## Retrieve and answer
 
@@ -68,21 +68,21 @@ FROM best JOIN chunks USING (article_id, part);
 - **A question needs `ts_tokenize`.** It matches any word of the question and
   takes every text as plain words. `plainto_tsquery` wants all words in one
   chunk, so a whole question finds nothing.
-  `sql/functions/search/full-text.md#ts_tokenize`
+  `reference/sql/functions/search/full-text.md#ts_tokenize`
 - **Keep the shape of the vector branch.** The index serves
   `ORDER BY <distance> LIMIT k` over one table, with `ai_embed` written in
   place. A join with the articles, a second sort key or a question vector from
   a CTE makes it read every chunk. Join after the `LIMIT`.
-  `sql/functions/vector.md`
+  `reference/sql/functions/vector.md`
 - **Filters** such as a tenant or a language belong in the `WHERE` of both
-  branches. `sql/indexes/inverted/hybrid-search.md#filtered-ann`
-- **Other fusions:** `cookbook/search/reciprocal-rank-fusion.md`.
+  branches. `search/hybrid-search.md#filtered-ann`
+- **Other fusions:** `search/recipes/ranking/reciprocal-rank-fusion.md`.
 - **Reranking** comes last and only over the few rows that are left, since each
-  row is a request: `ai_rerank` in an outer query. `sql/functions/ai.md#ai_rerank`
+  row is a request: `ai_rerank` in an outer query. `reference/sql/functions/ai.md#ai_rerank`
 
 ## Measure
 
-`cookbook/search/rag-evaluation.md` has the SQL for recall@k, MRR and nDCG over
+`search/recipes/ranking/rag-evaluation.md` has the SQL for recall@k, MRR and nDCG over
 three tables:
 
 - `queries(qid, text)`: real questions from logs or support, with the hard ones

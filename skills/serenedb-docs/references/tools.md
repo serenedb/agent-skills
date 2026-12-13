@@ -26,18 +26,18 @@ The values of `kind`:
 
 Pages `read_doc` cuts, to be read by section:
 
-- `compatibility/core-sql-compatibility.md`
+- `reference/postgresql-compatibility/sql.md`
 - `reference/settings.md`
 - `reference/sql/functions/date-and-time.md`
-- `sql/functions/aggregates/index.md`
-- `sql/functions/geometry.md`
-- `sql/functions/list.md`
-- `sql/functions/metadata.md`
-- `sql/functions/search/full-text.md`
-- `sql/functions/search/scoring.md`
-- `sql/functions/text.md`
-- `sql/functions/utility.md`
-- `sql/statements/copy/index.md`
+- `reference/sql/functions/aggregates.md`
+- `reference/sql/functions/geometry.md`
+- `reference/sql/functions/lists-and-arrays.md`
+- `reference/system-catalogs/sdb-functions.md`
+- `reference/sql/functions/search/full-text.md`
+- `reference/sql/functions/search/scoring.md`
+- `reference/sql/functions/text.md`
+- `reference/sql/functions/utility.md`
+- `reference/sql/statements/copy.md`
 
 ## The same through SQL
 
@@ -54,7 +54,7 @@ These work from any SQL client connected to a server and in `serenedb shell`.
 
 In psql, read long text with `\pset format unaligned` and `\pset tuples_only on`.
 
-The full reference is `sql/functions/docs.md`.
+The full reference is `reference/sql/functions/docs.md`.
 
 ## `.docs` in the shells
 
@@ -80,7 +80,7 @@ The full reference is `sql/functions/docs.md`.
 - Releases before 26.12.1 have no `serenedb` binary: run `serened shell` and
   `serened psql`.
 
-The full reference is `clients/serened-shell.md#browsing-the-documentation`.
+The full reference is `reference/cli/serenedb-shell.md#browsing-the-documentation`.
 
 ## The hosted docs MCP
 

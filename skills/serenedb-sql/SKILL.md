@@ -52,21 +52,21 @@ has the rest.
   `reference/sql/identifiers-and-keywords.md#table-and-column-names`
 - **NUMERIC and VARCHAR.** Bare `NUMERIC` is `DECIMAL(38,10)`, so declare
   precision and scale. Lengths in `VARCHAR(n)` are not enforced.
-  `sql/data_types/numeric.md`, `sql/data_types/text.md`
+  `reference/sql/types/numeric.md`, `reference/sql/types/text.md`
 - **NULL order.** `ORDER BY ... DESC` puts NULLs last, where PostgreSQL puts
   them first. Write `NULLS FIRST` or `NULLS LAST` in ported queries, or set
-  `default_null_order` with `SET SESSION`. `sql/query_syntax/orderby/index.md`
+  `default_null_order` with `SET SESSION`. `reference/sql/select/index.md`
 - **Comparisons coerce.** `1 = '1.1'` and `true = 1` are true. Cast literals
-  to the column's type. `compatibility/sql_quirks.md`
+  to the column's type. `reference/postgresql-compatibility/behavior-differences.md`
 - **Regex and format.** `regexp_matches` returns a boolean, and `format` takes
   PostgreSQL specifiers (`%s`, `%I`, `%L`).
-  `sql/functions/regular_expressions.md`, `sql/functions/text.md#format-syntax`
+  `reference/sql/functions/pattern-matching.md`, `reference/sql/functions/text.md#format-syntax`
 - **JSON.** On JSON values, `->` and `->>` take PostgreSQL keys and indexes;
   `json_value` takes a JSONPath.
-  `data_import_and_export/json/json_functions.md`
+  `reference/sql/functions/json.md`
 - **jsonb.** `jsonb` is `json` and keeps its text as written, so key order
   changes a comparison. The `jsonb_*` functions and the `jsonb` operators such
-  as `@>` do not exist. `compatibility/data-type-compatibility.md`
+  as `@>` do not exist. `reference/postgresql-compatibility/data-types.md`
 
 ## 3. What the server refuses
 
@@ -88,17 +88,17 @@ These parse and answer that they are not supported:
   work;
 - `LISTEN`, `NOTIFY` and `UNLISTEN`.
 
-The first section of `compatibility/core-sql-compatibility.md` has the list.
+The first section of `reference/postgresql-compatibility/sql.md` has the list.
 
 ## 4. Transactions and settings
 
 - The default isolation is repeatable read; SERIALIZABLE is refused.
   READ COMMITTED sees new commits per statement only until the transaction
-  first runs DDL, then keeps that snapshot. `sql/statements/transactions.md#isolation-level`
+  first runs DDL, then keeps that snapshot. `reference/sql/statements/transactions.md#isolation-level`
 - One failed statement aborts the whole transaction, and without savepoints
   nothing inside it can be kept. A later COMMIT rolls back.
 - The scope of a plain `SET` depends on the setting
-  (`sql/statements/set/index.md#scopes`):
+  (`reference/sql/statements/set.md#scopes`):
   - Engine options such as `default_null_order` and `preserve_insertion_order`
     are GLOBAL: the change reaches every session and needs a superuser.
   - `sdb_` search settings, `integer_division` and `threads` stay in the
@@ -126,13 +126,13 @@ effect, and the `sdb_flags` table holds the process flags.
 ## 7. Slow queries and memory
 
 Triage in this order:
-1. `cookbook/performance/my_workload_is_slow.md`.
+1. `analytics/performance/index.md`.
 2. The plan from `check_sql`.
 3. `EXPLAIN ANALYZE` through psql, only when running the query is acceptable.
 
 - **Search queries:** read the plan markers in the serenedb-search skill.
 - **Operating-system limits for inverted indexes:** open files and
-  `vm.max_map_count`, in `cookbook/performance/environment.md`.
+  `vm.max_map_count`, in `analytics/performance/memory.md`.
 - **Advice for another setup:** parts of `cookbook/performance/` were written
   for an embedded library. references/performance.md says which parts apply to a
   server.
@@ -143,9 +143,9 @@ These work on the server:
 - `GROUP BY ALL`, `SELECT * EXCLUDE` and `COLUMNS(*)`;
 - `PIVOT` and `ASOF` joins;
 - list comprehensions;
-- `QUALIFY` (`sql/query_syntax/qualify/index.md`).
+- `QUALIFY` (`reference/sql/select/window-and-qualify.md`).
 
-`compatibility/sql_extensions.md` is the index. Prefer standard SQL when
+`reference/postgresql-compatibility/serenedb-extensions.md` is the index. Prefer standard SQL when
 PostgreSQL clients, ORMs or migrations must keep working elsewhere.
 
 ## References

@@ -1,45 +1,45 @@
 # query	expected pages (any one, comma-separated)	top k	directory scope (optional)
 # Every phrasing the skills promise will land, and common ones that must keep
 # landing. All must pass.
-autocomplete as you type	cookbook/search/autocomplete.md	3
-spell correction suggestions	cookbook/search/spell-correction.md	3
-fuzzy search typo tolerance	sql/indexes/inverted/full-text-search.md,cookbook/search/fuzzy-search.md,sql/functions/search/full-text.md	3
-edge n-gram	sql/functions/search/tokenizers/generate_ngrams.md,sql/functions/search/tokenizers/split_text.md	3
-filtered ann	sql/indexes/inverted/hybrid-search.md	3
-reciprocal rank fusion	cookbook/search/reciprocal-rank-fusion.md,sql/indexes/inverted/hybrid-search.md	3
-querying an inverted index	sql/indexes/inverted/index.md	3
-to_tsquery field prefix multi field	sql/functions/search/full-text.md	3
-match operator	sql/functions/search/full-text.md	3
-a ^ factor boost	sql/functions/search/full-text.md,sql/functions/search/scoring.md	3
-index external data	sql/indexes/inverted/external-data.md,cookbook/search/indexing-external-data.md	3
-CREATE SERVER	sql/statements/create_server/index.md	3
-connect to postgresql database	sql/statements/create_server/index.md,integrations/databases/postgresql.md	3
-read_csv parameters	data_import_and_export/csv/overview.md	3
+autocomplete as you type	search/recipes/results/autocomplete.md	3
+spell correction suggestions	search/recipes/matching/spell-correction.md	3
+fuzzy search typo tolerance	search/full-text-search.md,search/recipes/matching/fuzzy-search.md,reference/sql/functions/search/full-text.md	3
+edge n-gram	reference/sql/functions/search/tokenizers/generate-ngrams.md,reference/sql/functions/search/tokenizers/split-text.md	3
+filtered ann	search/hybrid-search.md	3
+reciprocal rank fusion	search/recipes/ranking/reciprocal-rank-fusion.md,search/hybrid-search.md	3
+querying an inverted index	search/index.md	3
+to_tsquery field prefix multi field	reference/sql/functions/search/full-text.md	3
+match operator	reference/sql/functions/search/full-text.md	3
+a ^ factor boost	reference/sql/functions/search/full-text.md,reference/sql/functions/search/scoring.md	3
+index external data	search/files-and-data-lakes.md,search/files-and-data-lakes.md	3
+CREATE SERVER	reference/sql/statements/create-server.md	3
+connect to postgresql database	reference/sql/statements/create-server.md,integrations/databases/postgresql.md	3
+read_csv parameters	data/formats/csv.md	3
 write parquet file	data/formats/parquet.md	3
-aws credentials	configuration/aws_credentials.md	3
-which credential should I use	configuration/aws_credentials.md,configuration/azure_credentials.md,configuration/google_cloud_credentials.md	3
-glob function to find filenames	data_import_and_export/multiple_files/overview.md	3
-system requirements	installation/index.md	3
-model context protocol	sql/functions/docs.md	3
-GRANT	sql/statements/grant/index.md	3
-ALTER ROLE	sql/statements/alter_role/index.md	3
-a ## b	sql/functions/search/full-text.md	3
-@@ operator	sql/functions/search/full-text.md	3
-levenshtein	cookbook/search/fuzzy-search.md,sql/functions/text.md	3
-attach postgres	integrations/databases/postgresql.md,sql/statements/attach/index.md	3
+aws credentials	data/object-storage/credentials.md	3
+which credential should I use	data/object-storage/credentials.md,data/object-storage/azure.md,data/object-storage/google-cloud-storage.md	3
+glob function to find filenames	data/many-files.md	3
+system requirements	get-started/install/index.md	3
+model context protocol	reference/sql/functions/docs.md	3
+GRANT	reference/sql/statements/grant.md	3
+ALTER ROLE	reference/sql/statements/alter-role.md	3
+a ## b	reference/sql/functions/search/full-text.md	3
+@@ operator	reference/sql/functions/search/full-text.md	3
+levenshtein	search/recipes/matching/fuzzy-search.md,reference/sql/functions/text.md	3
+attach postgres	integrations/databases/postgresql.md,reference/sql/statements/attach.md	3
 csv to parquet	data/formats/parquet.md	3
-s3 credentials	configuration/aws_credentials.md	3
+s3 credentials	data/object-storage/credentials.md	3
 list files in s3 bucket	data/object-storage/index.md	3
 install serenedb	get-started/quick-start.md	3
 mcp endpoint	integrations/coding-agents.md	3
-grant select on table	sql/statements/grant/index.md	3
-generate text with a model	sql/functions/ai.md	3
-classify rows with a language model	sql/functions/ai.md	3
-embedding model	sql/functions/ai.md	3
-ollama	sql/functions/ai.md	3
-measure retrieval recall	cookbook/search/rag-evaluation.md	3
-recall@k MRR nDCG	cookbook/search/rag-evaluation.md	3
-explain a BM25 score	sql/functions/search/scoring.md	3
-boost a field	cookbook/search/boosting.md,sql/functions/search/scoring.md,sql/functions/search/full-text.md	3
-split text into sentences	sql/functions/search/tokenizers/split_text.md	3
-numeric precision default	sql/data_types/numeric.md	3
+grant select on table	reference/sql/statements/grant.md	3
+generate text with a model	reference/sql/functions/ai.md	3
+classify rows with a language model	reference/sql/functions/ai.md	3
+embedding model	reference/sql/functions/ai.md	3
+ollama	reference/sql/functions/ai.md	3
+measure retrieval recall	search/recipes/ranking/rag-evaluation.md	3
+recall@k MRR nDCG	search/recipes/ranking/rag-evaluation.md	3
+explain a BM25 score	reference/sql/functions/search/scoring.md	3
+boost a field	search/recipes/ranking/relevance-tuning.md,reference/sql/functions/search/scoring.md,reference/sql/functions/search/full-text.md	3
+split text into sentences	reference/sql/functions/search/tokenizers/split-text.md	3
+numeric precision default	reference/sql/types/numeric.md	3

@@ -16,7 +16,7 @@ serened ./data --listen 'postgres://127.0.0.1:7890,http://127.0.0.1:8080?api=mcp
 - The tools answer `POST /mcp`, as JSON-RPC 2.0. Releases before 26.12.1
   answer at `/_mcp`.
 
-The page is `sql/functions/docs.md#documentation-for-ai-agents-over-mcp`.
+The page is `reference/sql/functions/docs.md#documentation-for-ai-agents-over-mcp`.
 
 ## Authenticate
 
@@ -26,7 +26,7 @@ The page is `sql/functions/docs.md#documentation-for-ai-agents-over-mcp`.
   rules. With the default rules only `postgres` needs no password, only from
   the local machine and only while it has none set, so `postgres:` works on
   loopback. Any other role sends its password.
-  `security/client_authentication.md`
+  `operate/security/client-authentication.md`
 - `Bearer` and `ApiKey` take the same base64 of `<role>:<password>` as Basic,
   for clients that send only those schemes. On 26.12.1 and older they take a
   static token instead, set with `--auth_bearer_token` or `--auth_api_key`,

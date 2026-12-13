@@ -1,26 +1,26 @@
 # Elasticsearch vocabulary and where it lands
 
-Start with `sql/indexes/inverted/migrating-from-elasticsearch.md`.
+Start with `get-started/migration/elasticsearch.md`.
 
 | Elasticsearch | Read |
 |---|---|
-| mappings, analyzers, `keyword` fields | `sql/indexes/inverted/migrating-from-elasticsearch.md#text-analysis`, `sql/indexes/inverted/text-analysis.md` |
-| `match`, `match_phrase`, `multi_match` | `sql/functions/search/full-text.md#coming-from-elasticsearch`, `cookbook/search/one-search-box.md` |
-| `bool` queries | `sql/functions/search/full-text.md#ts_compound` |
-| `terms_set`, minimum_should_match | `cookbook/search/terms-set.md` |
-| `fuzzy`, suggesters | `cookbook/search/fuzzy-search.md`, `cookbook/search/spell-correction.md`, `sql/indexes/inverted/migrating-from-elasticsearch.md#suggesters` |
-| `function_score`, boosting | `cookbook/search/boosting.md`, `cookbook/search/recency-and-decay.md`, `sql/functions/search/scoring.md#cross-engine-notes` |
-| pinned query | `cookbook/search/pinned-results.md` |
-| `collapse`, `top_hits` | `cookbook/search/grouping-results.md` |
-| `terms` aggregation, facets | `cookbook/search/faceted-search.md` |
-| `cardinality` aggregation | `cookbook/search/result-cardinality.md` |
-| `significant_terms` | `cookbook/search/significant-terms.md` |
-| percolator | `cookbook/search/saved-searches.md` |
-| highlight | `sql/functions/search/highlighting.md#coming-from-elasticsearch` |
-| `geo_distance`, `geo_shape`, `geohash_grid` | `sql/functions/search/geo.md#coming-from-elasticsearch`, `cookbook/search/geospatial-search.md` |
-| `knn`, `dense_vector` | `sql/functions/vector.md#coming-from-elasticsearch`, `sql/indexes/inverted/vector-search.md` |
-| hybrid retrievers, RRF | `cookbook/search/reciprocal-rank-fusion.md` |
-| reindex, refresh, aliases | `sql/indexes/inverted/migrating-from-elasticsearch.md#index-management-and-operations`; a table needs no refresh, and an index over a view or external data follows `sql/indexes/inverted/views.md#refreshing-the-index` |
+| mappings, analyzers, `keyword` fields | `get-started/migration/elasticsearch.md#text-analysis`, `search/text-analysis.md` |
+| `match`, `match_phrase`, `multi_match` | `reference/sql/functions/search/full-text.md#coming-from-elasticsearch`, `search/recipes/matching/one-search-box.md` |
+| `bool` queries | `reference/sql/functions/search/full-text.md#ts_compound` |
+| `terms_set`, minimum_should_match | `search/recipes/matching/several-terms.md` |
+| `fuzzy`, suggesters | `search/recipes/matching/fuzzy-search.md`, `search/recipes/matching/spell-correction.md`, `get-started/migration/elasticsearch.md#suggesters` |
+| `function_score`, boosting | `search/recipes/ranking/relevance-tuning.md`, `search/recipes/ranking/recency-and-decay.md`, `reference/sql/functions/search/scoring.md#cross-engine-notes` |
+| pinned query | `search/recipes/ranking/pinned-results.md` |
+| `collapse`, `top_hits` | `search/recipes/results/grouping.md` |
+| `terms` aggregation, facets | `search/facets.md` |
+| `cardinality` aggregation | `search/recipes/results/counting.md` |
+| `significant_terms` | `search/recipes/analytics/significant-terms.md` |
+| percolator | `search/recipes/results/saved-searches.md` |
+| highlight | `reference/sql/functions/search/highlighting.md#coming-from-elasticsearch` |
+| `geo_distance`, `geo_shape`, `geohash_grid` | `reference/sql/functions/search/geo.md#coming-from-elasticsearch`, `search/geospatial-search.md` |
+| `knn`, `dense_vector` | `reference/sql/functions/vector.md#coming-from-elasticsearch`, `search/vector-search.md` |
+| hybrid retrievers, RRF | `search/recipes/ranking/reciprocal-rank-fusion.md` |
+| reindex, refresh, aliases | `get-started/migration/elasticsearch.md#index-management-and-operations`; a table needs no refresh, and an index over a view or external data follows `search/views.md#refreshing-the-index` |
 
 ## Keeping Elasticsearch clients
 

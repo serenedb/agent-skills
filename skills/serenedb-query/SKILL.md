@@ -25,7 +25,7 @@ Follow the steps in order.
 - Keep keys out of statements too. A server has no `getenv()`, so read a key
   for `CREATE SECRET` with psql's `\getenv key_id AWS_ACCESS_KEY_ID` and write
   `:'key_id'` in the statement.
-  `configuration/aws_credentials.md#keeping-keys-out-of-scripts`
+  `data/object-storage/credentials.md#keeping-keys-out-of-scripts`
 - Use real `psql` or a driver the project already has. Do not use
   `serenedb psql`: it runs statements in a client-side engine with different
   semantics.
@@ -83,7 +83,7 @@ SQL
   drop `READ ONLY`.
 - **Settings.** Keep any the query needs as `SET LOCAL` inside the
   transaction. A plain `SET` of some engine options is GLOBAL and changes
-  every session. `sql/statements/set/index.md#scopes`
+  every session. `reference/sql/statements/set.md#scopes`
 
 ## 6. Handle errors
 
